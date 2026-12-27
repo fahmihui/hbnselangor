@@ -465,14 +465,14 @@ test('rewards: reached by stamps, claimed once at the counter, within stock', as
   assert.match(await s.text('/admin/ganjaran?tahun=2027'), /Pelekat[^]*1 diberi/);
 });
 
-test('rewards that open by themselves: extra draw entry and certificate, from the 5, 9, 13 starter', async (t) => {
+test('rewards that open by themselves: extra draw entry and certificate, from the 3, 5, 9, 13 starter', async (t) => {
   const L = require('../src/cabutan'), s = await start(t); await s.login(); await s.post('/admin/pra-daftar', { open: '1' });
   for (let i = 0; i < 13; i++) await s.post('/admin/stesen', { ...STATION, name_ms: `Stesen ${i}` });
   for (let i = 0; i < 2; i++) await s.post('/admin/ganjaran/cadangan', {}); // pressed twice, added once
-  assert.deepEqual(s.db.prepare('SELECT need, kind FROM rewards ORDER BY need').all().map((r) => `${r.need} ${r.kind}`), ['5 gift', '9 draw', '13 sijil']); assert.doesNotMatch(await s.text('/admin/ganjaran'), /belum boleh dicapai/);
+  assert.deepEqual(s.db.prepare('SELECT need, kind FROM rewards ORDER BY need').all().map((r) => `${r.need} ${r.kind}`), ['3 serta', '5 gift', '9 draw', '13 sijil']); assert.doesNotMatch(await s.text('/admin/ganjaran'), /belum boleh dicapai/);
   const form = (await s.post('/akses', VISITOR)).headers.get('location'), pass = form.replace('/profil', ''); await s.post(form, PROFILE);
   const p = s.db.prepare('SELECT * FROM passes').get(), stamp = (a, b) => { for (let i = a; i <= b; i++) s.db.prepare('INSERT INTO stamps VALUES (?,?,?)').run(p.id, i, `2027-05-15T02:${10 + i}:00Z`); }, entries = () => L.pool(s.db, 2027, 0)[0].entries;
-  stamp(1, 8); assert.equal(entries(), 1); assert.match(await s.text(pass), /Lagi 1 cop[^]*Lagi 5 cop/); assert.equal((await s.get(`${pass}/sijil`)).status, 302);
+  stamp(1, 2); assert.match(await s.text(pass), /Lagi 1 cop[^]*Lagi 3 cop/); stamp(3, 8); assert.equal(entries(), 1); assert.match(await s.text(pass), /Tercapai\. Sijil[^]*Lagi 1 cop[^]*Lagi 5 cop/); assert.equal((await s.get(`${pass}/sijil`)).status, 302);
   stamp(9, 9); assert.equal(entries(), 2); assert.match(await s.text(pass), /Penyertaan tambahan sudah dikira/); assert.match(await s.text('/admin/cabutan'), /satu lagi pada 9 cop/);
   stamp(10, 13); assert.equal(entries(), 2); assert.match(await s.text(pass), /Tercapai\. Sijil anda akan dibuka/); assert.equal((await s.get(`${pass}/sijil`)).status, 302); // not before both have signed
   const PNG = Buffer.from('89504e470d0a1a0a0000', 'hex'), sign = (who, name, buf = PNG) => { const f = new FormData(); if (name) f.set('name', name); if (buf) f.set('img', new Blob([buf]), 'a.png'); return s.post(`/admin/ganjaran/tandatangan/${who}`, f); };
@@ -481,6 +481,9 @@ test('rewards that open by themselves: extra draw entry and certificate, from th
   assert.equal((await sign('jbsn', 'Pengarah Contoh')).status, 303); assert.equal((await sign('jbsn', 'Pengarah Baharu', null)).status, 303); // the name alone can change
   assert.match(await s.text(`${pass}/sijil`), /Presiden &#60;Contoh&#62;[^]*Pengarah Baharu/); assert.match(await s.text(`/en${pass}/sijil`), /President<[^]*Director</); assert.match(await s.text('/admin/ganjaran/sijil'), /Ini contoh/);
   const img = await s.get(`${pass}/sijil/mbs`); assert.equal(img.headers.get('content-type'), 'image/png'); assert.deepEqual(Buffer.from(await img.arrayBuffer()), PNG); assert.equal((await s.get(`${pass}/sijil/logo`)).status, 404);
+  const no = (kind) => s.db.prepare('SELECT id FROM rewards WHERE kind = ?').get(kind).id;
+  assert.match(await s.text(`${pass}/sijil?no=${no('serta')}`), /<h1>Sijil Penyertaan<[^]*Aina[^]*telah menyertai<[^]*Hari Belia Negara Peringkat Negeri Selangor 2027/); assert.match(await s.text(`/en${pass}/sijil?no=${no('serta')}`), /<h1>Certificate of Participation<[^]*took part in/); assert.match(await s.text(`/admin/ganjaran/sijil?no=${no('serta')}`), /<h1>Sijil Penyertaan</);
+  s.db.exec('DELETE FROM stamps WHERE station_id > 3'); assert.equal((await s.get(`${pass}/sijil?no=${no('sijil')}`)).status, 302); assert.match(await s.text(`${pass}/sijil`), /<h1>Sijil Penyertaan</); assert.equal((await s.get(`${pass}/sijil?no=${no('gift')}`)).status, 302); stamp(4, 13); // 3 stamps open only the first
   assert.match(await s.text(`${pass}/sijil`), /<h1>Sijil Pengunjung Aktif<[^]*Aina[^]*13 stesen[^]*15 Mei 2027/); assert.match(await s.text(`/en${pass}/sijil`), /explored 13 stations/);
   const link = (await s.text('/admin/ganjaran')).match(/\/krew\/[\w-]{22}/)[0]; s.as(cookieOf(await s.post(link, {})));
   const seen = await s.text(`/s/${p.code}`); assert.match(seen, /Cenderahati/); assert.doesNotMatch(seen, /E-sijil|Penyertaan/);

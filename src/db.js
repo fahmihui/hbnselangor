@@ -123,14 +123,14 @@ CREATE TABLE IF NOT EXISTS draws (
   status   TEXT NOT NULL CHECK (status IN ('baru','sah','batal'))
 );
 -- Rewards for collecting stamps. kind: gift = handed over at the counter; draw = one more lucky draw
--- entry; sijil = certificate. The last two open by themselves. A claim outlives the visitor's details, so the stock count stays right.
+-- entry; serta = certificate of participation; sijil = certificate for active visitors. All but gifts open by themselves. A claim outlives the visitor's details, so the stock count stays right.
 CREATE TABLE IF NOT EXISTS rewards (
   id      INTEGER PRIMARY KEY,
   year    INTEGER NOT NULL REFERENCES editions(year),
   name_ms TEXT NOT NULL,
   name_en TEXT NOT NULL DEFAULT '',
   need    INTEGER NOT NULL,             -- stamps
-  kind    TEXT NOT NULL DEFAULT 'gift' CHECK (kind IN ('gift','draw','sijil')),
+  kind    TEXT NOT NULL DEFAULT 'gift' CHECK (kind IN ('gift','draw','serta','sijil')),
   stock   INTEGER                       -- NULL = no limit
 );
 CREATE TABLE IF NOT EXISTS claims (

@@ -103,7 +103,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
         res.status(400); profile(req, res, { values: req.body || {}, error: e.message });
       }
     });
-    r.get('/akses/p/:token/sijil', (req, res) => { const page = P.done(req.pass) && G.certificate(db, req.pass, lang); if (!page) return res.redirect(302, here(`/akses/p/${req.pass.token}`)); res.set('Cache-Control', 'no-store').send(page); });
+    r.get('/akses/p/:token/sijil', (req, res) => { const page = P.done(req.pass) && G.certificate(db, req.pass, lang, req.query.no); if (!page) return res.redirect(302, here(`/akses/p/${req.pass.token}`)); res.set('Cache-Control', 'no-store').send(page); });
     r.get('/akses/p/:token/sijil/:who', (req, res, next) => { const i = P.done(req.pass) && G.opened(db, req.pass) && G.signImage(db, req.pass.year, req.params.who); if (!i) return next(); res.set('Cache-Control', 'no-store').type(i.ext).send(Buffer.from(i.img)); });
     r.post('/akses/p/:token/notifikasi', body, (req, res) => {
       if (!sameOrigin(req)) return res.status(403).send('Permintaan ditolak.');
@@ -282,7 +282,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
   u.post('/ganjaran/cadangan', act(() => { const y = activeEdition().year; if (!G.list(db, y).length) tx(db, () => { for (const r of G.STARTER) G.save(db, y, r); }); return '/admin/ganjaran?ok=ganjaran'; }, rewardList));
   u.post('/ganjaran/kaunter', (req, res) => { const on = req.body?.open === '1' ? 1 : 0; db.prepare('UPDATE counters SET "open" = ? WHERE year = ?').run(on, activeEdition().year); res.redirect(303, `/admin/ganjaran?ok=${on ? 'bukakaunter' : 'tutupkaunter'}`); });
   u.post('/ganjaran/pautan', (req, res) => { G.setKey(db, activeEdition().year); res.redirect(303, '/admin/ganjaran?ok=pautankaunter'); });
-  u.get('/ganjaran/sijil', (req, res) => res.send(G.sample(db, activeEdition().year, clock())));
+  u.get('/ganjaran/sijil', (req, res) => res.send(G.sample(db, activeEdition().year, clock(), req.query.no)));
   u.get('/ganjaran/sijil/:who', (req, res, next) => { const i = G.signImage(db, activeEdition().year, req.params.who); if (!i) return next(); res.type(i.ext).send(Buffer.from(i.img)); });
   const signUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 3 } }).single('img');
   u.post('/ganjaran/tandatangan/:who', (req, res, next) => signUpload(req, res, (err) => {
