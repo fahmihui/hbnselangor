@@ -51,7 +51,7 @@ function layout({ lang, path, title, desc, body, year, site, image, akses, noind
 <html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(full)}</title><meta name="description" content="${esc(desc || t('state'))}">
 ${noindex ? '<meta name="robots" content="noindex">' : ''}<link rel="canonical" href="${esc(site + u(path))}"><link rel="alternate" hreflang="ms" href="${esc(site + path)}"><link rel="alternate" hreflang="en" href="${esc(site + helpers('en').u(path))}">
-<meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc || t('state'))}"><meta property="og:image" content="${esc(site + (image || '/img/hero.jpg'))}"><meta name="theme-color" content="#f7b32b">
+<meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc || t('state'))}"><meta property="og:image" content="${esc(site + (image || '/img/hero.jpg'))}"><meta name="theme-color" content="#ea272e">
 <link rel="icon" href="/img/hbn.png"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="/site.css"></head><body>
 <a class="skip" href="#main">${t('skip')}</a>

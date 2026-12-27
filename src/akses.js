@@ -95,7 +95,7 @@ function closedPage({ lang, year, mine, ended }) {
   return `<section class="sec"><div class="in"><h1>Akses HBN</h1><p class="lead">${ended ? (en ? `Registration for HBN Selangor ${year} has closed.` : `Pendaftaran HBN Selangor ${year} sudah ditutup.`) : (en ? `Pre-registration for HBN Selangor ${year} isn’t open yet. Check back here soon.` : `Pra-Daftar HBN Selangor ${year} belum dibuka. Sila semak semula di sini nanti.`)}</p>${mine.length ? `<h2 class="day">${en ? 'Passports on this phone' : 'Pasport dalam telefon ini'}</h2>${mineList(mine, lang)}` : ''}</div></section>`;
 }
 
-const COMPASS = '<svg viewBox="0 0 120 120" fill="none" stroke="#ffe14a" stroke-width="3" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle cx="60" cy="60" r="38" stroke-width="1.5"/><path d="M60 12 70 50l38 10-38 10-10 38-10-38L12 60l38-10Z" fill="#f7b32b" stroke-width="1.5"/><circle cx="60" cy="60" r="6" fill="#1c1a6b"/></svg>';
+const COMPASS = '<svg viewBox="0 0 120 120" fill="none" stroke="#fbec05" stroke-width="3" aria-hidden="true"><circle cx="60" cy="60" r="54"/><circle cx="60" cy="60" r="38" stroke-width="1.5"/><path d="M60 12 70 50l38 10-38 10-10 38-10-38L12 60l38-10Z" fill="#ef990d" stroke-width="1.5"/><circle cx="60" cy="60" r="6" fill="#9e1218"/></svg>';
 
 function passPage({ lang, pass, url, said }) {
   const en = lang === 'en', base = link(lang, `/akses/p/${pass.token}`), q = qrcode(0, 'M');
