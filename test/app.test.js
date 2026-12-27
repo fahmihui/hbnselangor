@@ -382,8 +382,8 @@ test('a Koordinator downloads the visitor list only when Urus Setia allows it', 
 
 test('the consent wording names who gets the details, how long, the draw and the contact', async (t) => {
   const s = await start(t); await s.login(); await s.post('/admin/pra-daftar', { open: '1' });
-  assert.match(await s.text('/akses'), /JBSN[^]*cabutan bertuah[^]*120 hari selepas acara[^]*Sekretariat MBS[^]*urusetia@beliaselangor\.com/);
-  assert.match(await s.text('/en/akses'), /JBSN[^]*lucky draw[^]*120 days after the event[^]*MBS Secretariat/);
+  assert.match(await s.text('/akses'), /JBSN[^]*cabutan bertuah[^]*dipaparkan di skrin semasa cabutan[^]*120 hari selepas acara[^]*Sekretariat MBS[^]*urusetia@beliaselangor\.com/);
+  assert.match(await s.text('/en/akses'), /JBSN[^]*lucky draw[^]*shown on screen during the draw[^]*120 days after the event[^]*MBS Secretariat/);
   const form = (await s.post('/akses', VISITOR)).headers.get('location');
   assert.match(await s.text(form), /berkongsi dengan JBSN[^]*120 hari selepas acara/); assert.match(await s.text(`/en${form}`), /share them with JBSN[^]*120 days/);
 });
