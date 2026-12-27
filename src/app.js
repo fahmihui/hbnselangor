@@ -118,7 +118,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     app.use(en ? '/en' : '/', r);
   }
   for (const [from, to] of Object.entries(OLD)) app.get(from, (req, res) => res.redirect(301, to));
-  app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /urus\nDisallow: /akses/p/\nDisallow: /en/akses/p/\nSitemap: ${site}/sitemap.xml\n`));
+  app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /akses/p/\nDisallow: /en/akses/p/\nSitemap: ${site}/sitemap.xml\n`));
   app.get('/sitemap.xml', (req, res) => {
     const paths = ['/', '/atur-cara', ...(preregOpen(activeEdition()) ? ['/akses'] : []), '/berita', '/arkib', ...editions().filter((e) => e.status === 'archived').map((e) => `/${e.year}`)];
     res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.flatMap((p) => [p, p === '/' ? '/en' : `/en${p}`]).map((p) => `<url><loc>${V.esc(site + p)}</loc></url>`).join('')}</urlset>`);
@@ -134,12 +134,12 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
   });
   u.use(express.urlencoded({ extended: false, limit: '50kb' }));
   u.post('/masuk', (req, res) => {
-    try { res.set('Set-Cookie', auth.cookie(auth.login(db, req.body?.email, req.body?.password), prod)).redirect(303, '/urus'); } catch (e) {
+    try { res.set('Set-Cookie', auth.cookie(auth.login(db, req.body?.email, req.body?.password), prod)).redirect(303, '/admin'); } catch (e) {
       if (!(e instanceof UserError)) throw e;
       res.status(401).send(A.loginPage({ error: true, text: e.message }));
     }
   });
-  u.use((req, res, next) => { if (req.admin) return next(); if (req.method === 'GET') return res.send(A.loginPage()); res.redirect(303, '/urus'); });
+  u.use((req, res, next) => { if (req.admin) return next(); if (req.method === 'GET') return res.send(A.loginPage()); res.redirect(303, '/admin'); });
   u.post('/keluar', (req, res) => { auth.logout(db, req); res.set('Set-Cookie', auth.cookie('', prod)).redirect(303, '/'); });
 
   const SAID = { simpan: 'Disimpan.', siar: 'Pengumuman disiarkan.', turun: 'Pengumuman diturunkan.', tutup: 'Edisi ditutup dan kini di arkib.', gambar: 'Gambar dikemas kini.', buka: 'Pra-Daftar dibuka.', henti: 'Pra-Daftar ditutup.', berita: 'Berita disimpan.', buang: 'Berita dibuang.' };
@@ -158,13 +158,13 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     const ms = str(req.body.ms, 160), y = db.prepare("SELECT year FROM editions WHERE status = 'active'").get().year;
     if (!ms) throw new UserError('Sila isi mesej BM.');
     db.prepare('INSERT INTO announcements (year, ms, en) VALUES (?,?,?)').run(y, ms, str(req.body.en, 160));
-    return '/urus?ok=siar';
+    return '/admin?ok=siar';
   }, dash));
-  u.post('/pengumuman/:id/padam', (req, res) => { db.prepare('DELETE FROM announcements WHERE id = ?').run(Number(req.params.id) || 0); res.redirect(303, '/urus?ok=turun'); });
+  u.post('/pengumuman/:id/padam', (req, res) => { db.prepare('DELETE FROM announcements WHERE id = ?').run(Number(req.params.id) || 0); res.redirect(303, '/admin?ok=turun'); });
   u.post('/pra-daftar', (req, res) => {
     const a = activeEdition(), open = req.body?.open === '1';
     save(a.year, { ...a.data, prereg: open });
-    res.redirect(303, `/urus?ok=${open ? 'buka' : 'henti'}`);
+    res.redirect(303, `/admin?ok=${open ? 'buka' : 'henti'}`);
   });
   u.get('/pra-daftar.csv', (req, res) => {
     const y = activeEdition().year;
@@ -181,21 +181,21 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
       db.prepare('DELETE FROM announcements WHERE year = ?').run(a.year);
       db.prepare("INSERT INTO editions (year, status, data, edited) VALUES (?, 'active', ?, 1)").run(a.year + 1, JSON.stringify(BLANK));
     });
-    return '/urus?ok=tutup';
+    return '/admin?ok=tutup';
   }, dash));
 
   const newsScreen = (req, res, m = msg(req)) => res.send(A.newsScreen({ news: news(), admin: req.admin, msg: m, values: m?.error ? req.body : null }));
   u.get('/berita', (req, res) => newsScreen(req, res));
   u.post('/berita', act((req) => {
     const b = req.body, id = Number(b.id) || 0, url = str(b.url, 600), date = str(b.date, 10), title = str(b.ms, 160), source = str(b.source, 80);
-    if (b.del) { db.prepare('DELETE FROM news WHERE id = ? AND seed IS NULL').run(id); db.prepare('UPDATE news SET hidden = 1, edited = 1 WHERE id = ?').run(id); return '/urus/berita?ok=buang'; }
+    if (b.del) { db.prepare('DELETE FROM news WHERE id = ? AND seed IS NULL').run(id); db.prepare('UPDATE news SET hidden = 1, edited = 1 WHERE id = ?').run(id); return '/admin/berita?ok=buang'; }
     if (!title || !source) throw new UserError('Sila isi tajuk dan sumber.');
     if (new Date(`${date}T00:00:00Z`).toJSON()?.slice(0, 10) !== date) throw new UserError('Tarikh tidak sah.');
     if (!/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(url)) throw new UserError('Pautan mesti bermula dengan https://');
     const v = [date, source, url, title, str(b.en, 160), str(b.sum_ms, 400), str(b.sum_en, 400)];
     if (id) db.prepare('UPDATE news SET date = ?, source = ?, url = ?, title_ms = ?, title_en = ?, sum_ms = ?, sum_en = ?, edited = 1 WHERE id = ?').run(...v, id);
     else db.prepare('INSERT INTO news (date, source, url, title_ms, title_en, sum_ms, sum_en) VALUES (?,?,?,?,?,?,?)').run(...v);
-    return '/urus/berita?ok=berita';
+    return '/admin/berita?ok=berita';
   }, newsScreen));
 
   u.param('year', (req, res, next, y) => { req.edition = /^\d{4}$/.test(y) ? edition(y) : null; next(req.edition ? undefined : 'route'); });
@@ -213,7 +213,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     Object.assign(d, { start, end, venue: str(b.venue, 140), theme: str(b.theme, 100), intro: [str(b.intro_ms, 600), str(b.intro_en, 600)] });
     if (e.status === 'active') d.register = register;
     save(e.year, d);
-    return `/urus/${e.year}?ok=simpan`;
+    return `/admin/${e.year}?ok=simpan`;
   }, edit));
   u.post('/:year/atur-cara', act((req) => {
     const { edition: e, body: b } = req, list = e.data.programme, i = b.i === '' || b.i === undefined ? -1 : Number(b.i);
@@ -228,7 +228,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
       list.sort((x, y) => x[0] - y[0] || x[1].localeCompare(y[1]));
     }
     save(e.year, e.data);
-    return `/urus/${e.year}?ok=simpan`;
+    return `/admin/${e.year}?ok=simpan`;
   }, edit));
 
   const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 20, fields: 5 } }).array('photos', 20);
@@ -247,7 +247,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
       e.data.photos.push({ src: `/gambar/${name}`, credit });
     }
     save(e.year, e.data);
-    return `/urus/${e.year}?ok=gambar`;
+    return `/admin/${e.year}?ok=gambar`;
   }, edit));
   u.post('/:year/gambar/ubah', act((req) => {
     const { edition: e, body: b } = req, list = e.data.photos, i = list.findIndex((p) => p.src === b.src);
@@ -256,9 +256,11 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     if (b.act === 'cover') list.unshift(p);
     save(e.year, e.data);
     if (b.act !== 'cover' && /^\/gambar\/[\w-]+\.\w+$/.test(p.src)) fs.rmSync(path.join(uploadDir, path.basename(p.src)), { force: true });
-    return `/urus/${e.year}?ok=gambar`;
+    return `/admin/${e.year}?ok=gambar`;
   }, edit));
-  app.use('/urus', u);
+  app.use('/admin', u);
+  // The organiser screen was at /urus until 28 Dec 2026.
+  app.get(/^\/urus(\/.*)?$/, (req, res) => res.redirect(301, req.originalUrl.replace(/^\/urus/i, '/admin')));
 
   app.use((req, res) => {
     const en = /^\/en(\/|$)/.test(req.path), lang = en ? 'en' : 'ms';

@@ -19,7 +19,7 @@ async function start(t, now = '2027-01-05T10:00:00') {
   let cookie = '';
   const get = (p) => fetch(base + p, { redirect: 'manual', headers: { cookie } });
   const post = (p, body, headers = {}) => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { cookie, origin: base, ...headers }, body: body instanceof FormData ? body : new URLSearchParams(body) });
-  const login = async () => { const r = await post('/urus/masuk', { email: ENV.ADMIN_EMAIL, password: ENV.ADMIN_PASSWORD }); assert.equal(r.status, 303); cookie = r.headers.get('set-cookie').split(';')[0]; };
+  const login = async () => { const r = await post('/admin/masuk', { email: ENV.ADMIN_EMAIL, password: ENV.ADMIN_PASSWORD }); assert.equal(r.status, 303); cookie = r.headers.get('set-cookie').split(';')[0]; };
   return { db, dir, state, get, post, login, text: async (p) => (await get(p)).text() };
 }
 const DETAILS = { start: '2027-05-15', end: '2027-05-16', venue: 'Stadium Contoh', theme: 'Tema', intro_ms: 'Pengenalan BM', intro_en: '', register: 'https://contoh.test/daftar' };
@@ -39,6 +39,7 @@ test('old addresses forward to the 2025 archive', async (t) => {
   for (const [p, to] of [['/aktiviti', '/2025#pengisian'], ['/semarak-hbn-daerah', '/2025#daerah'], ['/daftar', '/2025']]) {
     const r = await s.get(p); assert.equal(r.status, 301); assert.equal(r.headers.get('location'), to);
   }
+  for (const [p, to] of [['/urus', '/admin'], ['/urus/berita?x=1', '/admin/berita?x=1'], ['/urus//jahat.test', '/admin//jahat.test']]) { const r = await s.get(p); assert.equal(r.status, 301); assert.equal(r.headers.get('location'), to); }
   assert.equal((await s.get('/tiada')).status, 404);
   assert.equal((await s.get('/2021')).status, 404);
   assert.equal((await s.get('/2027')).status, 302);
@@ -47,9 +48,9 @@ test('old addresses forward to the 2025 archive', async (t) => {
 test('front page changes before, during and after the event, in Malaysia time', async (t) => {
   const s = await start(t); await s.login();
   assert.match(await s.text('/'), /akan diumumkan di sini dahulu/);
-  assert.equal((await s.post('/urus/2027/butiran', DETAILS)).status, 303);
-  await s.post('/urus/2027/atur-cara', { i: '', day: '1', time: '14:30', ms: 'Akhir <e-sukan>', en: 'Esports final', place: 'Dewan' });
-  await s.post('/urus/2027/atur-cara', { i: '', day: '1', time: '10:00', ms: 'Pintu dibuka', en: '', place: '' });
+  assert.equal((await s.post('/admin/2027/butiran', DETAILS)).status, 303);
+  await s.post('/admin/2027/atur-cara', { i: '', day: '1', time: '14:30', ms: 'Akhir <e-sukan>', en: 'Esports final', place: 'Dewan' });
+  await s.post('/admin/2027/atur-cara', { i: '', day: '1', time: '10:00', ms: 'Pintu dibuka', en: '', place: '' });
   assert.match(await s.text('/'), /130 hari lagi/);
   s.state.now = at('2027-05-15T00:00:30');
   assert.match(await s.text('/'), /Kita sedang berlangsung/);
@@ -65,14 +66,14 @@ test('front page changes before, during and after the event, in Malaysia time', 
 
 test('Tutup edisi archives the year, clears notices and opens the next one', async (t) => {
   const s = await start(t); await s.login();
-  await s.post('/urus/pengumuman', { ms: 'Hujan sekejap', en: 'Short rain' });
+  await s.post('/admin/pengumuman', { ms: 'Hujan sekejap', en: 'Short rain' });
   assert.match(await s.text('/en'), /Short rain/);
-  assert.equal((await s.post('/urus/tutup', { confirm: '2027' })).status, 400); // no dates
-  await s.post('/urus/2027/butiran', DETAILS);
-  assert.equal((await s.post('/urus/tutup', { confirm: '2027' })).status, 400); // not over
+  assert.equal((await s.post('/admin/tutup', { confirm: '2027' })).status, 400); // no dates
+  await s.post('/admin/2027/butiran', DETAILS);
+  assert.equal((await s.post('/admin/tutup', { confirm: '2027' })).status, 400); // not over
   s.state.now = at('2027-05-20T09:00:00');
-  assert.equal((await s.post('/urus/tutup', { confirm: '2028' })).status, 400);
-  assert.equal((await s.post('/urus/tutup', { confirm: '2027' })).status, 303);
+  assert.equal((await s.post('/admin/tutup', { confirm: '2028' })).status, 400);
+  assert.equal((await s.post('/admin/tutup', { confirm: '2027' })).status, 303);
   const home = await s.text('/');
   assert.match(home, /HBN Selangor kembali 2028/); assert.doesNotMatch(home, /Hujan sekejap/);
   assert.match(await s.text('/2027'), /Stadium Contoh/);
@@ -82,31 +83,31 @@ test('Tutup edisi archives the year, clears notices and opens the next one', asy
 
 test('organiser screen needs a login and a same-origin form', async (t) => {
   const s = await start(t);
-  assert.match(await s.text('/urus'), /Log masuk penganjur/);
-  await s.post('/urus/2027/butiran', DETAILS);
+  assert.match(await s.text('/admin'), /Log masuk penganjur/);
+  await s.post('/admin/2027/butiran', DETAILS);
   assert.doesNotMatch(await s.text('/'), /Stadium Contoh/);
   await s.login();
-  assert.equal((await s.post('/urus/pengumuman', { ms: 'x' }, { origin: 'https://jahat.test' })).status, 403);
-  assert.equal((await s.post('/urus/2027/butiran', { ...DETAILS, register: 'javascript:alert(1)' })).status, 400);
-  assert.equal((await s.post('/urus/2027/butiran', { ...DETAILS, start: '2027-02-31' })).status, 400);
-  assert.equal((await s.post('/urus/2027/butiran', { ...DETAILS, end: '2027-05-01' })).status, 400);
+  assert.equal((await s.post('/admin/pengumuman', { ms: 'x' }, { origin: 'https://jahat.test' })).status, 403);
+  assert.equal((await s.post('/admin/2027/butiran', { ...DETAILS, register: 'javascript:alert(1)' })).status, 400);
+  assert.equal((await s.post('/admin/2027/butiran', { ...DETAILS, start: '2027-02-31' })).status, 400);
+  assert.equal((await s.post('/admin/2027/butiran', { ...DETAILS, end: '2027-05-01' })).status, 400);
 });
 
 test('eight wrong passwords lock the login', async (t) => {
   const s = await start(t);
-  for (let i = 0; i < 8; i++) assert.equal((await s.post('/urus/masuk', { email: 'lain@contoh.test', password: 'salah' })).status, 401);
-  assert.match(await (await s.post('/urus/masuk', { email: 'lain@contoh.test', password: 'salah' })).text(), /Terlalu banyak cubaan/);
+  for (let i = 0; i < 8; i++) assert.equal((await s.post('/admin/masuk', { email: 'lain@contoh.test', password: 'salah' })).status, 401);
+  assert.match(await (await s.post('/admin/masuk', { email: 'lain@contoh.test', password: 'salah' })).text(), /Terlalu banyak cubaan/);
 });
 
 test('photos: upload, set as cover, remove, and refuse other files', async (t) => {
   const s = await start(t); await s.login();
   const form = (buf, name) => { const f = new FormData(); f.set('credit', 'Jurugambar'); f.append('photos', new Blob([buf], { type: 'image/jpeg' }), name); return f; };
-  assert.equal((await s.post('/urus/2024/gambar', form('<svg onload=1>', 'a.jpg'))).status, 400);
+  assert.equal((await s.post('/admin/2024/gambar', form('<svg onload=1>', 'a.jpg'))).status, 400);
   const jpg = fs.readFileSync(path.join(__dirname, '../public/img/2026-1.jpg'));
-  assert.equal((await s.post('/urus/2024/gambar', form(jpg, 'a.jpg'))).status, 303);
+  assert.equal((await s.post('/admin/2024/gambar', form(jpg, 'a.jpg'))).status, 303);
   const src = (await s.text('/2024')).match(/\/gambar\/[\w-]+\.jpg/)[0];
   assert.equal((await s.get(src)).status, 200);
-  assert.equal((await s.post('/urus/2024/gambar/ubah', { src, act: 'del' })).status, 303);
+  assert.equal((await s.post('/admin/2024/gambar/ubah', { src, act: 'del' })).status, 303);
   assert.equal(fs.readdirSync(s.dir).length, 0);
 });
 
@@ -129,7 +130,7 @@ test('Akses HBN: closed until the organiser opens it, then gives a passport', as
   assert.equal(s.db.prepare('SELECT COUNT(*) n FROM passes').get().n, 0);
   assert.doesNotMatch(await s.text('/'), /Pra-Daftar/);
   await s.login();
-  assert.equal((await s.post('/urus/pra-daftar', { open: '1' })).status, 303);
+  assert.equal((await s.post('/admin/pra-daftar', { open: '1' })).status, 303);
   assert.match(await s.text('/'), /href="\/akses">Pra-Daftar Akses HBN/);
   const r = await s.post('/en/akses', VISITOR);
   assert.equal(r.status, 303);
@@ -144,7 +145,7 @@ test('Akses HBN: closed until the organiser opens it, then gives a passport', as
 });
 
 test('Akses HBN: bad input, consent, other sites and robots are refused', async (t) => {
-  const s = await start(t); await s.login(); await s.post('/urus/pra-daftar', { open: '1' });
+  const s = await start(t); await s.login(); await s.post('/admin/pra-daftar', { open: '1' });
   for (const bad of [{ name: ' ' }, { source: 'x' }, { district: 'Johor' }, { email: 'aina' }, { phone: '12345' }, { phone: '+65 9123 4567' }, { agree: '' }]) {
     const r = await s.post('/akses', { ...VISITOR, ...bad });
     assert.equal(r.status, 400, JSON.stringify(bad)); assert.match(await r.text(), /role="alert"/);
@@ -158,12 +159,12 @@ test('Akses HBN: bad input, consent, other sites and robots are refused', async 
 
 test('Akses HBN: visitor can stop notifications and delete; organiser gets the list', async (t) => {
   const s = await start(t); 
-  assert.doesNotMatch(await s.text('/urus/pra-daftar.csv'), /No\. akses/); // login first
-  await s.login(); await s.post('/urus/pra-daftar', { open: '1' });
+  assert.doesNotMatch(await s.text('/admin/pra-daftar.csv'), /No\. akses/); // login first
+  await s.login(); await s.post('/admin/pra-daftar', { open: '1' });
   const a = (await s.post('/akses', { ...VISITOR, name: '=1+1' })).headers.get('location').replace('/profil', ''), b = (await s.post('/akses', { ...VISITOR, name: 'Budi' })).headers.get('location').replace('/profil', '');
   assert.equal((await s.post(`${a}/notifikasi`, { on: '0' })).status, 303);
-  assert.match(await s.text('/urus'), /<b>2<\/b> pengunjung berdaftar, <b>1<\/b> menerima[^]*Tahu tentang HBN melalui[^]*TikTok<\/span><b>2/);
-  const csv = await s.text('/urus/pra-daftar.csv');
+  assert.match(await s.text('/admin'), /<b>2<\/b> pengunjung berdaftar, <b>1<\/b> menerima[^]*Tahu tentang HBN melalui[^]*TikTok<\/span><b>2/);
+  const csv = await s.text('/admin/pra-daftar.csv');
   assert.match(csv, /"'=1\+1","Belum lengkap","","","","","Klang","aina@contoh\.test","60123456789","TikTok","Tidak"/);
   assert.equal((await s.post(`${b}/padam`, {}, { origin: 'https://jahat.test' })).status, 403);
   assert.equal((await s.post(`${b}/padam`, {})).status, 303);
@@ -184,7 +185,7 @@ test('IC number gives the date of birth, age and gender', () => {
 test('every avatar has a drawing', () => { for (const [k] of require('../src/profil').AVATARS) assert.ok(fs.existsSync(path.join(__dirname, '../public/avatar', `${k}.svg`)), k); });
 
 test('Akses HBN: the QR code waits for a complete profile', async (t) => {
-  const s = await start(t); await s.login(); await s.post('/urus/pra-daftar', { open: '1' });
+  const s = await start(t); await s.login(); await s.post('/admin/pra-daftar', { open: '1' });
   const join = async (name) => (await s.post('/akses', { ...VISITOR, name })).headers.get('location');
   const form = await join('Aina'), pass = form.replace('/profil', ''), ok = { avatar: 'songkok', ethnic: 'melayu', ic: '050817-10-1234', agree: '1' };
   assert.match(await s.text(pass), /Kod QR dikunci/);
@@ -207,8 +208,8 @@ test('Akses HBN: the QR code waits for a complete profile', async (t) => {
   assert.equal((await s.post(guest, { avatar: 'layar', ethnic: 'intl', passport: 'ab 123456', dob: '1990-02-01', gender: 'L', agree: '1' })).status, 303);
   assert.match(await s.text(guest.replace('/profil', '')), /•••• 3456[^]*36 years[^]*Male[^]*Non-Malaysian/);
 
-  assert.match(await s.text('/urus'), /<b>2<\/b> profil lengkap[^]*Jantina[^]*Etnik[^]*Bukan Warganegara/);
-  const csv = await s.text('/urus/pra-daftar.csv');
+  assert.match(await s.text('/admin'), /<b>2<\/b> profil lengkap[^]*Jantina[^]*Etnik[^]*Bukan Warganegara/);
+  const csv = await s.text('/admin/pra-daftar.csv');
   assert.match(csv, /"Aina","Lengkap","1234","21","Perempuan","Cina"/); assert.match(csv, /"Budi","Belum lengkap"/); assert.doesNotMatch(csv, /050817/);
 });
 
@@ -223,10 +224,10 @@ test('a database from before the profile step gains the new columns and keeps it
 });
 
 test('Akses HBN closes itself after the event', async (t) => {
-  const s = await start(t); await s.login(); await s.post('/urus/pra-daftar', { open: '1' }); await s.post('/urus/2027/butiran', DETAILS);
+  const s = await start(t); await s.login(); await s.post('/admin/pra-daftar', { open: '1' }); await s.post('/admin/2027/butiran', DETAILS);
   s.state.now = at('2027-05-16T20:00:00'); assert.equal((await s.post('/akses', VISITOR)).status, 303);
   s.state.now = at('2027-05-17T00:01:00'); assert.match(await s.text('/akses'), /sudah ditutup/);
-  await s.post('/urus/tutup', { confirm: '2027' });
+  await s.post('/admin/tutup', { confirm: '2027' });
   assert.match(await s.text('/akses'), /2028 belum dibuka/);
 });
 
@@ -241,16 +242,16 @@ test('news: listed by year in both languages, on its edition and the front page,
   assert.match(await s.text('/'), /Semua berita/);
   assert.match(await s.text('/sitemap.xml'), /\/en\/berita</);
 
-  assert.equal((await s.post('/urus/berita', { ms: 'Tanpa log masuk' })).headers.get('location'), '/urus');
+  assert.equal((await s.post('/admin/berita', { ms: 'Tanpa log masuk' })).headers.get('location'), '/admin');
   await s.login();
   const item = { ms: 'HBN <2027>', en: '', date: '2027-01-04', source: 'Media Contoh', url: 'https://contoh.test/a', sum_ms: 'Ringkas', sum_en: '' };
-  for (const bad of [{ ms: '' }, { date: '2027-02-30' }, { url: 'javascript:alert(1)' }]) { const r = await s.post('/urus/berita', { ...item, ...bad }); assert.equal(r.status, 400); assert.match(await r.text(), /Media Contoh/); }
-  assert.equal((await s.post('/urus/berita', item)).status, 303);
+  for (const bad of [{ ms: '' }, { date: '2027-02-30' }, { url: 'javascript:alert(1)' }]) { const r = await s.post('/admin/berita', { ...item, ...bad }); assert.equal(r.status, 400); assert.match(await r.text(), /Media Contoh/); }
+  assert.equal((await s.post('/admin/berita', item)).status, 303);
   assert.match(await s.text('/en'), /HBN &#60;2027&#62;/);
   const id = (k) => s.db.prepare('SELECT id FROM news WHERE seed IS ?').get(k).id;
-  await s.post('/urus/berita', { ...item, id: id(null), ms: 'Tajuk baharu' });
+  await s.post('/admin/berita', { ...item, id: id(null), ms: 'Tajuk baharu' });
   assert.match(await s.text('/berita'), /Tajuk baharu/);
-  await s.post('/urus/berita', { id: id(null), del: '1' });
-  await s.post('/urus/berita', { id: id('2025-star'), del: '1' });
+  await s.post('/admin/berita', { id: id(null), del: '1' });
+  await s.post('/admin/berita', { id: id('2025-star'), del: '1' });
   assert.doesNotMatch(await s.text('/berita'), /Tajuk baharu|The Star/);
 });
