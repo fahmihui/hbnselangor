@@ -128,7 +128,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
   const SAID = { simpan: 'Disimpan.', siar: 'Pengumuman disiarkan.', turun: 'Pengumuman diturunkan.', tutup: 'Edisi ditutup dan kini di arkib.', gambar: 'Gambar dikemas kini.', buka: 'Pra-Daftar dibuka.', henti: 'Pra-Daftar ditutup.' };
   const msg = (req) => (Object.hasOwn(SAID, req.query.ok || '') ? { text: SAID[req.query.ok] } : null);
   const dash = (req, res, m = msg(req)) => { const all = editions(); res.send(A.dashboard({ editions: all, announcements: announcements(all.find((e) => e.status === 'active').year), admin: req.admin, msg: m, passes: passCounts(all.find((e) => e.status === 'active').year) })); };
-  const passCounts = (y) => ({ ...db.prepare('SELECT COUNT(*) total, COALESCE(SUM(notify), 0) notify FROM passes WHERE year = ?').get(y), ages: db.prepare('SELECT age k, COUNT(*) n FROM passes WHERE year = ? GROUP BY age').all(y), districts: db.prepare('SELECT district k, COUNT(*) n FROM passes WHERE year = ? GROUP BY district ORDER BY n DESC').all(y) });
+  const passCounts = (y) => ({ ...db.prepare('SELECT COUNT(*) total, COALESCE(SUM(notify), 0) notify FROM passes WHERE year = ?').get(y), ages: db.prepare('SELECT age k, COUNT(*) n FROM passes WHERE year = ? GROUP BY age').all(y), districts: db.prepare('SELECT district k, COUNT(*) n FROM passes WHERE year = ? GROUP BY district ORDER BY n DESC').all(y), sources: db.prepare('SELECT source k, COUNT(*) n FROM passes WHERE year = ? GROUP BY source ORDER BY n DESC').all(y) });
   const str = (v, max) => String(v ?? '').trim().slice(0, max);
   const act = (fn, back) => (req, res) => {
     try { res.redirect(303, fn(req)); } catch (e) {

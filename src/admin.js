@@ -1,6 +1,6 @@
 // Organiser screen (/urus), BM only. Every public text has a BM and an EN box.
 const { esc, pick, dateRange, clock, dayCount } = require('./views');
-const { AGES } = require('./akses');
+const { AGES, SOURCES } = require('./akses');
 
 const page = (title, body, admin) => `<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} | Urus HBN Selangor</title>
 <link rel="icon" href="/img/hbn.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="/site.css"></head><body class="adm">
@@ -16,7 +16,7 @@ function akses(a, p) {
   const open = Boolean(a.data.prereg), bars = (title, rows) => (rows.length ? `<div><h3>${title}</h3><ul class="rows">${rows.map(([k, n]) => `<li><span>${esc(k)}</span><b>${n}</b></li>`).join('')}</ul></div>` : '');
   return `<section class="sec"><h2>Akses HBN: Pra-Daftar</h2><p>${open ? 'Borang <b>dibuka</b> di laman utama. Ia tutup sendiri selepas hari terakhir acara.' : 'Borang <b>ditutup</b>. Pengunjung belum boleh mendaftar.'}</p><p><b>${p.total}</b> pengunjung berdaftar, <b>${p.notify}</b> menerima notifikasi.</p>
 <div class="row"><form method="post" action="/urus/pra-daftar"><button class="btn${open ? ' o' : ''}" name="open" value="${open ? 0 : 1}">${open ? 'Tutup' : 'Buka'} Pra-Daftar</button></form>${p.total ? '<a class="btn n" href="/urus/pra-daftar.csv">Muat turun senarai (CSV)</a>' : ''}</div>${p.total ? '<p class="mut note">Senarai ini mengandungi e-mel dan nombor telefon. Jangan kongsi di luar urus setia.</p>' : ''}
-<div class="two">${bars('Umur', AGES.map(([k, t]) => [t[0], p.ages.find((x) => x.k === k)?.n]).filter((x) => x[1]))}${bars('Daerah', p.districts.map((x) => [x.k, x.n]))}</div></section>`;
+<div class="two">${bars('Umur', AGES.map(([k, t]) => [t[0], p.ages.find((x) => x.k === k)?.n]).filter((x) => x[1]))}${bars('Daerah', p.districts.map((x) => [x.k, x.n]))}</div><div>${bars('Tahu tentang HBN melalui', p.sources.map((x) => [SOURCES.find(([k]) => k === x.k)?.[1][0] || x.k, x.n]))}</div></section>`;
 }
 
 function dashboard({ editions, announcements, admin, msg, passes }) {

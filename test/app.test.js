@@ -121,7 +121,7 @@ test('a restart refreshes untouched editions and keeps edited ones', () => {
   db.close();
 });
 
-const VISITOR = { nick: 'Aina <b>', age: '18-24', district: 'Klang', email: 'Aina@Contoh.test', phone: '012-345 6789', agree: '1' };
+const VISITOR = { name: 'Aina <b>', source: 'tiktok', age: '18-24', district: 'Klang', email: 'Aina@Contoh.test', phone: '012-345 6789', agree: '1' };
 test('Akses HBN: closed until the organiser opens it, then gives a passport', async (t) => {
   const s = await start(t);
   assert.match(await s.text('/akses'), /belum dibuka/);
@@ -145,7 +145,7 @@ test('Akses HBN: closed until the organiser opens it, then gives a passport', as
 
 test('Akses HBN: bad input, consent, other sites and robots are refused', async (t) => {
   const s = await start(t); await s.login(); await s.post('/urus/pra-daftar', { open: '1' });
-  for (const bad of [{ nick: ' ' }, { age: '99' }, { district: 'Johor' }, { email: 'aina' }, { phone: '12345' }, { phone: '+65 9123 4567' }, { agree: '' }]) {
+  for (const bad of [{ name: ' ' }, { source: 'x' }, { age: '99' }, { district: 'Johor' }, { email: 'aina' }, { phone: '12345' }, { phone: '+65 9123 4567' }, { agree: '' }]) {
     const r = await s.post('/akses', { ...VISITOR, ...bad });
     assert.equal(r.status, 400, JSON.stringify(bad)); assert.match(await r.text(), /role="alert"/);
   }
@@ -160,11 +160,11 @@ test('Akses HBN: visitor can stop notifications and delete; organiser gets the l
   const s = await start(t); 
   assert.doesNotMatch(await s.text('/urus/pra-daftar.csv'), /No\. akses/); // login first
   await s.login(); await s.post('/urus/pra-daftar', { open: '1' });
-  const a = (await s.post('/akses', { ...VISITOR, nick: '=1+1' })).headers.get('location'), b = (await s.post('/akses', { ...VISITOR, nick: 'Budi' })).headers.get('location');
+  const a = (await s.post('/akses', { ...VISITOR, name: '=1+1' })).headers.get('location'), b = (await s.post('/akses', { ...VISITOR, name: 'Budi' })).headers.get('location');
   assert.equal((await s.post(`${a}/notifikasi`, { on: '0' })).status, 303);
-  assert.match(await s.text('/urus'), /<b>2<\/b> pengunjung berdaftar, <b>1<\/b> menerima/);
+  assert.match(await s.text('/urus'), /<b>2<\/b> pengunjung berdaftar, <b>1<\/b> menerima[^]*Tahu tentang HBN melalui[^]*TikTok<\/span><b>2/);
   const csv = await s.text('/urus/pra-daftar.csv');
-  assert.match(csv, /"'=1\+1","18 hingga 24 tahun","Klang","aina@contoh\.test","60123456789","Tidak"/);
+  assert.match(csv, /"'=1\+1","18 hingga 24 tahun","Klang","aina@contoh\.test","60123456789","TikTok","Tidak"/);
   assert.equal((await s.post(`${b}/padam`, {}, { origin: 'https://jahat.test' })).status, 403);
   assert.equal((await s.post(`${b}/padam`, {})).status, 303);
   assert.equal((await s.get(b)).status, 404);

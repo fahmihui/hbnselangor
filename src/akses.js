@@ -8,6 +8,7 @@ const { esc } = V;
 const AGES = [['u15', ['Bawah 15 tahun', 'Under 15']], ['15-17', ['15 hingga 17 tahun', '15 to 17']], ['18-24', ['18 hingga 24 tahun', '18 to 24']], ['25-30', ['25 hingga 30 tahun', '25 to 30']], ['31+', ['31 tahun dan ke atas', '31 and over']]];
 const DISTRICTS = ['Gombak', 'Hulu Langat', 'Hulu Selangor', 'Klang', 'Kuala Langat', 'Kuala Selangor', 'Petaling', 'Sabak Bernam', 'Sepang'];
 const OUTSIDE = ['Luar Selangor', 'Outside Selangor'];
+const SOURCES = [['facebook', ['Facebook', 'Facebook']], ['instagram', ['Instagram', 'Instagram']], ['tiktok', ['TikTok', 'TikTok']], ['whatsapp', ['WhatsApp atau Telegram', 'WhatsApp or Telegram']], ['kawan', ['Kawan atau keluarga', 'Friends or family']], ['sekolah', ['Sekolah, kolej atau universiti', 'School, college or university']], ['persatuan', ['MBS atau persatuan belia', 'MBS or a youth organisation']], ['poster', ['Poster atau kain rentang', 'Poster or banner']], ['media', ['Berita, radio atau TV', 'News, radio or TV']], ['lain', ['Lain-lain', 'Other']]];
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I, L, O, 0 or 1
 
 const COOKIE = 'hbn_akses'; // the last passports made on this phone, so /akses finds them again
@@ -24,15 +25,16 @@ const emailOf = (v) => { const s = String(v ?? '').trim().toLowerCase(); return 
 
 function parse(b, en) {
   const bad = (ms, eng) => { throw new UserError(en ? eng : ms); };
-  const nick = String(b.nick ?? '').replace(/\s+/g, ' ').trim().slice(0, 20);
-  if (!nick) bad('Sila isi nama panggilan.', 'Please enter a nickname.');
+  const name = String(b.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (name.length < 3) bad('Sila isi nama penuh.', 'Please enter your full name.');
   if (!AGES.some(([k]) => k === b.age)) bad('Sila pilih umur.', 'Please choose an age group.');
   if (!DISTRICTS.includes(b.district) && b.district !== OUTSIDE[0]) bad('Sila pilih daerah.', 'Please choose a district.');
   const email = emailOf(b.email), phone = phoneOf(b.phone);
   if (!email) bad('Alamat e-mel tidak sah.', 'That e-mail address is not valid.');
   if (!phone) bad('Nombor telefon tidak sah. Contoh: 012-345 6789.', 'That phone number is not valid. Example: 012-345 6789.');
+  if (!SOURCES.some(([k]) => k === b.source)) bad('Sila pilih bagaimana anda tahu tentang HBN.', 'Please choose how you heard about HBN.');
   if (b.agree !== '1') bad('Sila tandakan persetujuan untuk mendaftar.', 'Please tick the consent box to register.');
-  return { nick, age: b.age, district: b.district, email, phone };
+  return { name, source: b.source, age: b.age, district: b.district, email, phone };
 }
 
 function create(db, year, p, lang) {
@@ -40,7 +42,7 @@ function create(db, year, p, lang) {
   for (let i = 0; ; i++) {
     const code = Array.from({ length: 6 }, () => ALPHABET[crypto.randomInt(ALPHABET.length)]).join('');
     try {
-      db.prepare('INSERT INTO passes (year, code, token, nick, age, district, email, phone, lang) VALUES (?,?,?,?,?,?,?,?,?)').run(year, code, token, p.nick, p.age, p.district, p.email, p.phone, lang);
+      db.prepare('INSERT INTO passes (year, code, token, name, age, district, email, phone, source, lang) VALUES (?,?,?,?,?,?,?,?,?,?)').run(year, code, token, p.name, p.age, p.district, p.email, p.phone, p.source, lang);
       return token;
     } catch (e) { if (i > 4 || !/UNIQUE/.test(e.message)) throw e; }
   }
@@ -59,9 +61,9 @@ function limiter(max = 60, windowMs = 3600e3) {
 // A leading =, +, - or @ would run as a formula when the list is opened in Excel.
 const cell = (v) => `"${String(v ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;
 function csv(rows) {
-  const head = ['No. akses', 'Nama panggilan', 'Umur', 'Daerah', 'E-mel', 'Telefon', 'Notifikasi', 'Bahasa', 'Didaftar (UTC)'];
-  const age = Object.fromEntries(AGES.map(([k, v]) => [k, v[0]]));
-  return '\ufeff' + [head, ...rows.map((r) => [r.code, r.nick, age[r.age], r.district, r.email, r.phone, r.notify ? 'Ya' : 'Tidak', r.lang === 'en' ? 'English' : 'BM', r.created_at])].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
+  const head = ['No. akses', 'Nama penuh', 'Umur', 'Daerah', 'E-mel', 'Telefon', 'Tahu tentang HBN', 'Notifikasi', 'Bahasa', 'Didaftar (UTC)'];
+  const age = Object.fromEntries(AGES.map(([k, v]) => [k, v[0]])), source = Object.fromEntries(SOURCES.map(([k, v]) => [k, v[0]]));
+  return '\ufeff' + [head, ...rows.map((r) => [r.code, r.name, age[r.age], r.district, r.email, r.phone, source[r.source], r.notify ? 'Ya' : 'Tidak', r.lang === 'en' ? 'English' : 'BM', r.created_at])].map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n';
 }
 
 const districtName = (d, lang) => (d === OUTSIDE[0] ? V.pick(OUTSIDE, lang) : d);
@@ -69,15 +71,16 @@ const link = (lang, p) => (lang === 'en' ? `/en${p}` : p);
 
 function formPage({ lang, year, values = {}, error, mine = [], where }) {
   const en = lang === 'en', v = (k) => esc(values[k] || '');
-  const opt = (val, text) => `<option value="${esc(val)}"${val === values.age || val === values.district ? ' selected' : ''}>${esc(text)}</option>`;
+  const opt = (val, text) => `<option value="${esc(val)}"${[values.age, values.district, values.source].includes(val) ? ' selected' : ''}>${esc(text)}</option>`;
   const none = `<option value="">${en ? 'Choose' : 'Pilih'}</option>`;
   return `<section class="sec"><div class="in passw"><form method="post" action="${link(lang, '/akses')}"><h1>${en ? 'Pre-register for Akses HBN' : 'Pra-Daftar Akses HBN'}</h1><p class="lead">${en ? `Get your HBN Selangor ${year} passport before you arrive. It’s free.` : `Dapatkan pasport HBN Selangor ${year} sebelum anda tiba. Percuma.`}</p>${where ? `<p class="mut">${esc(where)}</p>` : ''}
 ${mine.length ? `<div class="box mine"><b>${en ? 'Passports on this phone' : 'Pasport dalam telefon ini'}</b>${mineList(mine, lang)}</div>` : ''}${error ? `<p class="msg er" role="alert">${esc(error)}</p>` : ''}
-<label>${en ? 'Nickname' : 'Nama panggilan'}<input name="nick" maxlength="20" required autocomplete="nickname" value="${v('nick')}"></label>
+<label>${en ? 'Full name' : 'Nama penuh'}<input name="name" minlength="3" maxlength="80" required autocomplete="name" value="${v('name')}"></label>
 <div class="two"><label>${en ? 'Age' : 'Umur'}<select name="age" required>${none}${AGES.map(([k, t]) => opt(k, V.pick(t, lang))).join('')}</select></label>
 <label>${en ? 'District' : 'Daerah'}<select name="district" required>${none}${DISTRICTS.map((d) => opt(d, d)).join('')}${opt(OUTSIDE[0], V.pick(OUTSIDE, lang))}</select></label></div>
 <label>${en ? 'E-mail' : 'E-mel'}<input name="email" type="email" maxlength="120" required autocomplete="email" value="${v('email')}"></label>
 <label>${en ? 'Phone number' : 'Nombor telefon'}<input name="phone" type="tel" maxlength="20" required autocomplete="tel" placeholder="012-345 6789" value="${v('phone')}"></label>
+<label>${en ? 'How did you hear about HBN?' : 'Bagaimanakah anda tahu tentang HBN?'}<select name="source" required>${none}${SOURCES.map(([k, t]) => opt(k, V.pick(t, lang))).join('')}</select></label>
 <p class="hp" aria-hidden="true"><label>Laman web<input name="website" tabindex="-1" autocomplete="off"></label></p>
 <label class="chk"><input type="checkbox" name="agree" value="1" required${values.agree ? ' checked' : ''}><span>${en ? 'I agree that MBS may keep these details and send me HBN Selangor programme notifications by e-mail and phone. If the visitor is under 18, I am their parent or guardian, or have their permission.' : 'Saya bersetuju MBS menyimpan maklumat ini dan menghantar notifikasi program HBN Selangor melalui e-mel dan telefon. Jika pengunjung berumur bawah 18 tahun, saya ialah ibu bapa atau penjaganya, atau sudah mendapat kebenaran mereka.'}</span></label>
 <button class="btn wide">${en ? 'Create my passport' : 'Buat pasport saya'}</button></form>
@@ -85,7 +88,7 @@ ${mine.length ? `<div class="box mine"><b>${en ? 'Passports on this phone' : 'Pa
 <div class="box"><h2>${en ? 'Your details' : 'Maklumat anda'}</h2><p>${en ? 'We don’t ask for your IC number, address or a password. For visitors under 18, use a parent’s or guardian’s e-mail and phone number. Only MBS organisers can see them. You can stop notifications or delete your registration at any time from your passport page.' : 'Kami tidak meminta nombor kad pengenalan, alamat atau kata laluan. Bagi pengunjung bawah 18 tahun, gunakan e-mel dan nombor telefon ibu bapa atau penjaga. Hanya penganjur MBS boleh melihatnya. Anda boleh hentikan notifikasi atau padam pendaftaran pada bila-bila masa di halaman pasport.'}</p></div></div></div></section>`;
 }
 
-const mineList = (mine, lang) => `<ul class="rows">${mine.map((p) => `<li><span>${esc(p.nick)} <span class="mut">${p.code}</span></span><a href="${link(lang, `/akses/p/${p.token}`)}">${lang === 'en' ? 'Open' : 'Buka'}</a></li>`).join('')}</ul>`;
+const mineList = (mine, lang) => `<ul class="rows">${mine.map((p) => `<li><span>${esc(p.name)} <span class="mut">${p.code}</span></span><a href="${link(lang, `/akses/p/${p.token}`)}">${lang === 'en' ? 'Open' : 'Buka'}</a></li>`).join('')}</ul>`;
 
 function closedPage({ lang, year, mine, ended }) {
   const en = lang === 'en';
@@ -100,13 +103,13 @@ function passPage({ lang, pass, url, said }) {
   const mrz = (s) => (s.toUpperCase().replace(/[^A-Z0-9]/g, '<') + '<'.repeat(36)).slice(0, 36);
   const f = (a, b) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`;
   const wa = `https://wa.me/?text=${encodeURIComponent(`${en ? 'My HBN Selangor passport' : 'Pasport HBN Selangor saya'}: ${url}`)}`;
-  return `<section class="sec pale"><div class="in"><h1>${en ? `Hi ${esc(pass.nick)}, your passport is ready` : `Hai ${esc(pass.nick)}, pasport anda sudah siap`}</h1>${said ? `<p class="msg" role="status">${esc(said)}</p>` : ''}<p class="lead">${en ? 'Show this QR code when you arrive. Stamps are collected on event day.' : 'Tunjukkan kod QR ini apabila anda tiba. Cop dikumpul pada hari acara.'}</p>
+  return `<section class="sec pale"><div class="in"><h1>${en ? 'Your passport is ready' : 'Pasport anda sudah siap'}</h1>${said ? `<p class="msg" role="status">${esc(said)}</p>` : ''}<p class="lead">${en ? 'Show this QR code when you arrive. Stamps are collected on event day.' : 'Tunjukkan kod QR ini apabila anda tiba. Cop dikumpul pada hari acara.'}</p>
 <div class="book"><div class="pg cov"><b>${esc(V.pick(['Hari Belia Negara Peringkat Negeri Selangor', 'National Youth Day, Selangor State Level'], lang))}</b>${COMPASS}<span><span class="big">AKSES HBN</span><br><b>${en ? `Explorer’s passport ${pass.year}` : `Pasport Jelajah ${pass.year}`}</b></span></div>
-<div class="pg pap idp"><dl>${f(en ? 'Nickname' : 'Nama panggilan', pass.nick)}${f(en ? 'Access no.' : 'No. akses', pass.code)}${f(en ? 'District' : 'Daerah', districtName(pass.district, lang))}${f(en ? 'Valid for' : 'Sah untuk', `HBN ${pass.year}`)}</dl><div class="q" role="img" aria-label="${en ? 'Your QR code' : 'Kod QR anda'}">${q.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}</div><div class="mrz" aria-hidden="true">${esc(mrz(`A<HBN${pass.nick}<<${pass.district}`))}\n${esc(mrz(`${pass.code}<${pass.year}<SELANGOR`))}</div></div></div>
+<div class="pg pap idp"><dl><div class="all"><dt>${en ? 'Full name' : 'Nama penuh'}</dt><dd>${esc(pass.name)}</dd></div>${f(en ? 'Access no.' : 'No. akses', pass.code)}${f(en ? 'District' : 'Daerah', districtName(pass.district, lang))}${f(en ? 'Valid for' : 'Sah untuk', `HBN ${pass.year}`)}</dl><div class="q" role="img" aria-label="${en ? 'Your QR code' : 'Kod QR anda'}">${q.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}</div><div class="mrz" aria-hidden="true">${esc(mrz(`A<HBN${pass.name}`))}\n${esc(mrz(`${pass.code}<${pass.year}<SELANGOR`))}</div></div></div>
 <h2 class="day">${en ? 'Keep this page' : 'Simpan halaman ini'}</h2><p class="note">${en ? 'Bookmark it, take a screenshot, or send yourself the link. Anyone with the link can open this passport, so share it only with family.' : 'Tandakan halaman ini, ambil tangkap skrin, atau hantar pautan kepada diri sendiri. Sesiapa yang ada pautan ini boleh membuka pasport anda, jadi kongsi dengan keluarga sahaja.'}</p>
 <div class="row act"><a class="btn n" href="${esc(wa)}" rel="noreferrer">${en ? 'Send to my WhatsApp' : 'Hantar ke WhatsApp saya'}</a><a class="btn o" href="${link(lang, '/akses')}">${en ? 'Register someone else' : 'Daftar orang lain'}</a></div>
 <div class="act"><form method="post" action="${base}/notifikasi"><p>${pass.notify ? (en ? 'Programme notifications are on.' : 'Notifikasi program dihidupkan.') : (en ? 'Programme notifications are off.' : 'Notifikasi program dimatikan.')} <button class="lk2" name="on" value="${pass.notify ? 0 : 1}">${pass.notify ? (en ? 'Turn off' : 'Matikan') : (en ? 'Turn on' : 'Hidupkan')}</button></p></form>
 <details><summary>${en ? 'Delete my registration' : 'Padam pendaftaran saya'}</summary><form method="post" action="${base}/padam"><p>${en ? 'This passport, e-mail address and phone number will be deleted. This cannot be undone.' : 'Pasport, alamat e-mel dan nombor telefon ini akan dipadam. Tindakan ini tidak boleh dibatalkan.'}</p><button class="btn">${en ? 'Delete' : 'Padam'}</button></form></details></div></div></section>`;
 }
 
-module.exports = { AGES, DISTRICTS, OUTSIDE, tokensOf, cookie, parse, create, limiter, csv, formPage, closedPage, passPage };
+module.exports = { AGES, SOURCES, DISTRICTS, OUTSIDE, tokensOf, cookie, parse, create, limiter, csv, formPage, closedPage, passPage };

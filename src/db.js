@@ -47,11 +47,12 @@ CREATE TABLE IF NOT EXISTS passes (
   year       INTEGER NOT NULL REFERENCES editions(year),
   code       TEXT NOT NULL,
   token      TEXT NOT NULL UNIQUE,
-  nick       TEXT NOT NULL,
+  name       TEXT NOT NULL,
   age        TEXT NOT NULL,
   district   TEXT NOT NULL,
   email      TEXT NOT NULL,
   phone      TEXT NOT NULL,
+  source     TEXT NOT NULL,              -- how they heard about HBN
   notify     INTEGER NOT NULL DEFAULT 1,
   lang       TEXT NOT NULL DEFAULT 'ms',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
