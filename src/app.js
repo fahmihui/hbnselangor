@@ -25,6 +25,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
   const editions = () => db.prepare('SELECT * FROM editions ORDER BY year DESC').all().map(row);
   const edition = (y) => row(db.prepare('SELECT * FROM editions WHERE year = ?').get(Number(y)));
   const save = (y, data) => db.prepare('UPDATE editions SET data = ?, edited = 1 WHERE year = ?').run(JSON.stringify(data), y);
+  const news = (y) => db.prepare("SELECT * FROM news WHERE hidden = 0 AND date LIKE ? ORDER BY date DESC, id").all(`${y || ''}%`);
   const announcements = (y) => db.prepare('SELECT * FROM announcements WHERE year = ? ORDER BY id DESC').all(y);
 
   app.disable('x-powered-by');
@@ -51,8 +52,9 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
   for (const lang of ['ms', 'en']) {
     const r = express.Router(), en = lang === 'en';
     const split = () => { const all = editions(); return { active: all.find((e) => e.status === 'active'), archived: all.filter((e) => e.status === 'archived') }; };
-    r.get('/', (req, res) => { const s = split(); show(lang, req, res, { path: '/', body: V.home({ ...s, announcements: announcements(s.active.year), now: malaysiaNow(clock()), lang, prereg: preregOpen(s.active) }) }); });
+    r.get('/', (req, res) => { const s = split(); show(lang, req, res, { path: '/', body: V.home({ ...s, announcements: announcements(s.active.year), now: malaysiaNow(clock()), lang, prereg: preregOpen(s.active), news: news() }) }); });
     r.get('/atur-cara', (req, res) => show(lang, req, res, { path: '/atur-cara', title: en ? 'Programme' : 'Atur cara', body: V.programmePage({ ...split(), now: malaysiaNow(clock()), lang }) }));
+    r.get('/berita', (req, res) => show(lang, req, res, { path: '/berita', title: en ? 'News' : 'Berita', body: V.newsPage({ news: news(), lang }) }));
     r.get('/arkib', (req, res) => show(lang, req, res, { path: '/arkib', title: en ? 'Archive' : 'Arkib', body: V.archivePage({ ...split(), lang }) }));
 
     // Akses HBN: pre-registration form and passport pages
@@ -96,14 +98,14 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
       if (!e) return next();
       // The coming edition has no page of its own until the event has started.
       if (e.status === 'active' && V.stageOf(e.data, malaysiaNow(clock())) === 'before') return res.redirect(302, en ? '/en' : '/');
-      show(lang, req, res, { path: `/${e.year}`, title: `HBN Selangor ${e.year}`, desc: V.pick(e.data.intro, lang), image: (e.data.photos[0] || e.data.posters[0])?.src, body: V.editionPage({ edition: e, lang }) });
+      show(lang, req, res, { path: `/${e.year}`, title: `HBN Selangor ${e.year}`, desc: V.pick(e.data.intro, lang), image: (e.data.photos[0] || e.data.posters[0])?.src, body: V.editionPage({ edition: e, lang, news: news(e.year) }) });
     });
     app.use(en ? '/en' : '/', r);
   }
   for (const [from, to] of Object.entries(OLD)) app.get(from, (req, res) => res.redirect(301, to));
   app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /urus\nDisallow: /akses/p/\nDisallow: /en/akses/p/\nSitemap: ${site}/sitemap.xml\n`));
   app.get('/sitemap.xml', (req, res) => {
-    const paths = ['/', '/atur-cara', ...(preregOpen(activeEdition()) ? ['/akses'] : []), '/arkib', ...editions().filter((e) => e.status === 'archived').map((e) => `/${e.year}`)];
+    const paths = ['/', '/atur-cara', ...(preregOpen(activeEdition()) ? ['/akses'] : []), '/berita', '/arkib', ...editions().filter((e) => e.status === 'archived').map((e) => `/${e.year}`)];
     res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.flatMap((p) => [p, p === '/' ? '/en' : `/en${p}`]).map((p) => `<url><loc>${V.esc(site + p)}</loc></url>`).join('')}</urlset>`);
   });
 
@@ -125,7 +127,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
   u.use((req, res, next) => { if (req.admin) return next(); if (req.method === 'GET') return res.send(A.loginPage()); res.redirect(303, '/urus'); });
   u.post('/keluar', (req, res) => { auth.logout(db, req); res.set('Set-Cookie', auth.cookie('', prod)).redirect(303, '/'); });
 
-  const SAID = { simpan: 'Disimpan.', siar: 'Pengumuman disiarkan.', turun: 'Pengumuman diturunkan.', tutup: 'Edisi ditutup dan kini di arkib.', gambar: 'Gambar dikemas kini.', buka: 'Pra-Daftar dibuka.', henti: 'Pra-Daftar ditutup.' };
+  const SAID = { simpan: 'Disimpan.', siar: 'Pengumuman disiarkan.', turun: 'Pengumuman diturunkan.', tutup: 'Edisi ditutup dan kini di arkib.', gambar: 'Gambar dikemas kini.', buka: 'Pra-Daftar dibuka.', henti: 'Pra-Daftar ditutup.', berita: 'Berita disimpan.', buang: 'Berita dibuang.' };
   const msg = (req) => (Object.hasOwn(SAID, req.query.ok || '') ? { text: SAID[req.query.ok] } : null);
   const dash = (req, res, m = msg(req)) => { const all = editions(); res.send(A.dashboard({ editions: all, announcements: announcements(all.find((e) => e.status === 'active').year), admin: req.admin, msg: m, passes: passCounts(all.find((e) => e.status === 'active').year) })); };
   const passCounts = (y) => ({ ...db.prepare('SELECT COUNT(*) total, COALESCE(SUM(notify), 0) notify FROM passes WHERE year = ?').get(y), ages: db.prepare('SELECT age k, COUNT(*) n FROM passes WHERE year = ? GROUP BY age').all(y), districts: db.prepare('SELECT district k, COUNT(*) n FROM passes WHERE year = ? GROUP BY district ORDER BY n DESC').all(y), sources: db.prepare('SELECT source k, COUNT(*) n FROM passes WHERE year = ? GROUP BY source ORDER BY n DESC').all(y) });
@@ -166,6 +168,20 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     });
     return '/urus?ok=tutup';
   }, dash));
+
+  const newsScreen = (req, res, m = msg(req)) => res.send(A.newsScreen({ news: news(), admin: req.admin, msg: m, values: m?.error ? req.body : null }));
+  u.get('/berita', (req, res) => newsScreen(req, res));
+  u.post('/berita', act((req) => {
+    const b = req.body, id = Number(b.id) || 0, url = str(b.url, 600), date = str(b.date, 10), title = str(b.ms, 160), source = str(b.source, 80);
+    if (b.del) { db.prepare('DELETE FROM news WHERE id = ? AND seed IS NULL').run(id); db.prepare('UPDATE news SET hidden = 1, edited = 1 WHERE id = ?').run(id); return '/urus/berita?ok=buang'; }
+    if (!title || !source) throw new UserError('Sila isi tajuk dan sumber.');
+    if (new Date(`${date}T00:00:00Z`).toJSON()?.slice(0, 10) !== date) throw new UserError('Tarikh tidak sah.');
+    if (!/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(url)) throw new UserError('Pautan mesti bermula dengan https://');
+    const v = [date, source, url, title, str(b.en, 160), str(b.sum_ms, 400), str(b.sum_en, 400)];
+    if (id) db.prepare('UPDATE news SET date = ?, source = ?, url = ?, title_ms = ?, title_en = ?, sum_ms = ?, sum_en = ?, edited = 1 WHERE id = ?').run(...v, id);
+    else db.prepare('INSERT INTO news (date, source, url, title_ms, title_en, sum_ms, sum_en) VALUES (?,?,?,?,?,?,?)').run(...v);
+    return '/urus/berita?ok=berita';
+  }, newsScreen));
 
   u.param('year', (req, res, next, y) => { req.edition = /^\d{4}$/.test(y) ? edition(y) : null; next(req.edition ? undefined : 'route'); });
   const edit = (req, res, m = msg(req)) => res.send(A.editPage({ edition: req.edition, admin: req.admin, msg: m }));

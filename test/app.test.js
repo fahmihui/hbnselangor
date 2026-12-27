@@ -178,3 +178,28 @@ test('Akses HBN closes itself after the event', async (t) => {
   await s.post('/urus/tutup', { confirm: '2027' });
   assert.match(await s.text('/akses'), /2028 belum dibuka/);
 });
+
+test('news: listed by year in both languages, on its edition and the front page, and managed by the organiser', async (t) => {
+  const s = await start(t), NEWS = require('../src/news-seed');
+  assert.equal(new Set(NEWS.map((n) => n[0])).size, NEWS.length);
+  assert.equal(new Set(NEWS.map((n) => n[3])).size, NEWS.length);
+  for (const n of NEWS) { assert.match(n[1], /^202[456]-\d\d-\d\d$/); assert.match(n[3], /^https:\/\//); if (n[6]) assert.ok(fs.existsSync(path.join(__dirname, '../public/img', n[6])), n[6]); }
+  assert.match(await s.text('/berita'), /id="b2026"[^]*id="b2025"[^]*Baca di The Star[^]*id="b2024"/);
+  assert.match(await s.text('/en/berita'), /<h1>HBN Selangor news[^]*Read at Berita RTM/);
+  assert.match(await s.text('/2025'), /id="berita"[^]*Semua berita 2025/);
+  assert.match(await s.text('/'), /Semua berita/);
+  assert.match(await s.text('/sitemap.xml'), /\/en\/berita</);
+
+  assert.equal((await s.post('/urus/berita', { ms: 'Tanpa log masuk' })).headers.get('location'), '/urus');
+  await s.login();
+  const item = { ms: 'HBN <2027>', en: '', date: '2027-01-04', source: 'Media Contoh', url: 'https://contoh.test/a', sum_ms: 'Ringkas', sum_en: '' };
+  for (const bad of [{ ms: '' }, { date: '2027-02-30' }, { url: 'javascript:alert(1)' }]) { const r = await s.post('/urus/berita', { ...item, ...bad }); assert.equal(r.status, 400); assert.match(await r.text(), /Media Contoh/); }
+  assert.equal((await s.post('/urus/berita', item)).status, 303);
+  assert.match(await s.text('/en'), /HBN &#60;2027&#62;/);
+  const id = (k) => s.db.prepare('SELECT id FROM news WHERE seed IS ?').get(k).id;
+  await s.post('/urus/berita', { ...item, id: id(null), ms: 'Tajuk baharu' });
+  assert.match(await s.text('/berita'), /Tajuk baharu/);
+  await s.post('/urus/berita', { id: id(null), del: '1' });
+  await s.post('/urus/berita', { id: id('2025-star'), del: '1' });
+  assert.doesNotMatch(await s.text('/berita'), /Tajuk baharu|The Star/);
+});

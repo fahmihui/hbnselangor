@@ -25,8 +25,16 @@ function dashboard({ editions, announcements, admin, msg, passes }) {
 <section class="sec"><h2>Umumkan sekarang</h2><p class="mut">Muncul di bahagian atas laman utama serta-merta.</p><form method="post" action="/urus/pengumuman">${field('Mesej (BM)', 'ms', '', 'required maxlength="160"')}${field('Mesej (English, pilihan)', 'en', '', 'maxlength="160"')}<button class="btn">Siarkan</button></form>
 ${announcements.length ? `<ul class="rows">${announcements.map((x) => `<li><span>${esc(x.ms)}${x.en ? `<br><span class="mut">${esc(x.en)}</span>` : ''}</span><form method="post" action="/urus/pengumuman/${x.id}/padam"><button class="lk2">Turunkan</button></form></li>`).join('')}</ul>` : ''}</section>
 ${akses(a, passes)}
+<section class="sec"><h2>Berita</h2><p>Tambah laporan media dan hebahan yang dipaparkan di halaman Berita.</p><p><a class="btn n" href="/urus/berita">Urus berita</a></p></section>
 <section class="sec"><h2>Arkib</h2><ul class="rows">${editions.filter((e) => e.status === 'archived').map((e) => `<li><span><b>${e.year}</b> ${esc(pick(e.data.venue, 'ms'))}</span><a href="/urus/${e.year}">Kemas kini</a></li>`).join('')}</ul></section>
 <section class="sec"><h2>Tutup edisi ${a.year}</h2><p>Edisi ${a.year} dipindahkan ke arkib, pengumuman diturunkan, pautan pendaftaran dan Pra-Daftar ditutup, dan halaman kosong untuk ${a.year + 1} dibuka di laman utama.</p><form method="post" action="/urus/tutup">${field(`Taip ${a.year} untuk mengesahkan`, 'confirm', '', 'required inputmode="numeric" autocomplete="off"')}<button class="btn">Tutup edisi ${a.year}</button></form></section>`, admin);
+}
+
+function newsScreen({ news, admin, msg, values }) {
+  const form = (n = {}) => `<form method="post" action="/urus/berita"><input type="hidden" name="id" value="${n.id || ''}">${field('Tajuk (BM)', 'ms', n.title_ms, 'required maxlength="160"')}${field('Tajuk (English, pilihan)', 'en', n.title_en, 'maxlength="160"')}<div class="two">${field('Tarikh', 'date', n.date, 'type="date" required')}${field('Sumber, cth. Berita RTM', 'source', n.source, 'required maxlength="80"')}</div>${field('Pautan ke berita asal', 'url', n.url, 'type="url" required placeholder="https://" maxlength="600"')}${area('Ringkasan (BM, pilihan)', 'sum_ms', n.sum_ms)}${area('Ringkasan (English, pilihan)', 'sum_en', n.sum_en)}<div class="row"><button class="btn n">${n.id ? 'Simpan' : 'Tambah berita'}</button>${n.id ? '<button class="lk2" name="del" value="1" formnovalidate>Buang</button>' : ''}</div></form>`;
+  const kept = values && { ...values, title_ms: values.ms, title_en: values.en };
+  return page('Berita', `<section class="sec"><a href="/urus"><b>Kembali</b></a><h1>Berita</h1>${note(msg)}<h2>${kept?.id ? 'Betulkan berita' : 'Tambah berita'}</h2><p class="mut">Tulis ringkasan dengan ayat sendiri. Jangan salin teks penuh atau gambar media lain.</p>${form(kept || {})}</section>
+<section class="sec"><h2>Berita yang disiarkan (${news.length})</h2>${news.map((n) => `<details><summary>${esc(n.date)}: ${esc(n.title_ms)}</summary>${form(n)}</details>`).join('')}</section>`, admin);
 }
 
 function editPage({ edition, admin, msg }) {
@@ -39,4 +47,4 @@ function editPage({ edition, admin, msg }) {
 <ul class="gal ph">${d.photos.map((p, i) => `<li><img src="${esc(p.src)}" alt="Gambar ${i + 1}" loading="lazy"><form method="post" action="/urus/${y}/gambar/ubah" class="row"><input type="hidden" name="src" value="${esc(p.src)}">${i ? '<button class="lk2" name="act" value="cover">Jadikan muka depan</button>' : '<b>Muka depan</b>'}<button class="lk2" name="act" value="del">Buang</button></form></li>`).join('')}</ul></section>`, admin);
 }
 
-module.exports = { loginPage, dashboard, editPage };
+module.exports = { loginPage, dashboard, editPage, newsScreen };
