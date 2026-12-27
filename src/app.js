@@ -12,6 +12,7 @@ const K = require('./akses');
 const P = require('./profil');
 const S = require('./stesen');
 const C = require('./akaun');
+const D = require('./simpan');
 const { UserError } = require('./errors');
 
 // Pages of the 2025 website, so shared links and search results still work.
@@ -194,14 +195,15 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
 
   // A Koordinator reaches only these; every other organiser page, old or new, is Urus Setia's.
   u.use((req, res, next) => {
-    if (req.admin.role === 'urusetia' || /^\/(stesen(\/.*)?|akaun\/kata-laluan)?$/.test(req.path) || (req.method === 'GET' && req.path === '/akaun')) return next();
+    if (req.admin.role === 'urusetia' || /^\/(stesen(\/.*)?|akaun\/kata-laluan)?$/.test(req.path) || (req.method === 'GET' && (req.path === '/akaun' || (req.path === '/pra-daftar.csv' && req.admin.can_list)))) return next();
     res.status(403).send(A.denied(req.admin));
   });
 
-  const SAID = { laluan: 'Kata laluan ditukar.', keluarkan: 'Akaun dibuang.', stesen: 'Aktiviti disimpan.', padam: 'Aktiviti dipadam.', bukaimbas: 'Imbasan dibuka.', tutupimbas: 'Imbasan ditutup.', pautan: 'Pautan ditukar. Beri pautan baharu kepada krew.', simpan: 'Disimpan.', siar: 'Pengumuman disiarkan.', turun: 'Pengumuman diturunkan.', tutup: 'Edisi ditutup dan kini di arkib.', gambar: 'Gambar dikemas kini.', buka: 'Pra-Daftar dibuka.', henti: 'Pra-Daftar ditutup.', berita: 'Berita disimpan.', buang: 'Berita dibuang.' };
+  const SAID = { laluan: 'Kata laluan ditukar.', keluarkan: 'Akaun dibuang.', senarai: 'Kebenaran senarai pengunjung dikemas kini.', stesen: 'Aktiviti disimpan.', padam: 'Aktiviti dipadam.', bukaimbas: 'Imbasan dibuka.', tutupimbas: 'Imbasan ditutup.', pautan: 'Pautan ditukar. Beri pautan baharu kepada krew.', simpan: 'Disimpan.', siar: 'Pengumuman disiarkan.', turun: 'Pengumuman diturunkan.', tutup: 'Edisi ditutup dan kini di arkib.', gambar: 'Gambar dikemas kini.', buka: 'Pra-Daftar dibuka.', henti: 'Pra-Daftar ditutup.', berita: 'Berita disimpan.', buang: 'Berita dibuang.' };
   const msg = (req) => (Object.hasOwn(SAID, req.query.ok || '') ? { text: SAID[req.query.ok] } : null);
-  const dash = (req, res, m = msg(req)) => { const all = editions(); res.send(A.dashboard({ editions: all, announcements: announcements(all.find((e) => e.status === 'active').year), admin: req.admin, msg: m, passes: passCounts(all.find((e) => e.status === 'active').year), stations: S.list(db, all.find((e) => e.status === 'active').year) })); };
-  const passCounts = (y) => ({ stamped: db.prepare('SELECT COUNT(DISTINCT pass_id) n FROM stamps JOIN stations ON id = station_id WHERE year = ?').get(y).n, ...db.prepare('SELECT COUNT(*) total, COALESCE(SUM(notify), 0) notify FROM passes WHERE year = ?').get(y), profiles: db.prepare('SELECT COUNT(profile_at) n FROM passes WHERE year = ?').get(y).n, ages: db.prepare('SELECT age k, COUNT(*) n FROM passes WHERE year = ? GROUP BY age').all(y), genders: db.prepare('SELECT gender k, COUNT(*) n FROM passes WHERE year = ? GROUP BY gender').all(y), ethnics: db.prepare('SELECT ethnic k, COUNT(*) n FROM passes WHERE year = ? GROUP BY ethnic').all(y), districts: db.prepare('SELECT district k, COUNT(*) n FROM passes WHERE year = ? GROUP BY district ORDER BY n DESC').all(y), sources: db.prepare('SELECT source k, COUNT(*) n FROM passes WHERE year = ? GROUP BY source ORDER BY n DESC').all(y) });
+  const dash = (req, res, m = msg(req)) => { const all = editions(); res.send(A.dashboard({ editions: all, announcements: announcements(all.find((e) => e.status === 'active').year), admin: req.admin, msg: m, ...figures(all.find((e) => e.status === 'active').year) })); };
+  // Once visitors' details are deleted, their totals stand in for the live figures.
+  const figures = (y) => { const passes = D.counts(db, y); return { passes, stations: S.list(db, y).map((s) => ({ ...s, n: passes.stamps[s.id] || 0 })) }; };
   const str = (v, max) => String(v ?? '').trim().slice(0, max);
   const act = (fn, back) => (req, res) => {
     try { res.redirect(303, fn(req)); } catch (e) {
@@ -223,6 +225,12 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
   }, accounts));
   u.post('/akaun', tryTo((req, res) => inviteLink(req, res, C.add(db, req.body, clock())), accounts));
   u.post('/akaun/:id/pautan', tryTo((req, res) => { const a = other(req); inviteLink(req, res, { name: a.name, token: C.invite(db, a.id, clock()) }); }, accounts));
+  u.post('/akaun/:id/senarai', act((req) => {
+    const a = other(req);
+    if (a.role !== 'koordinator') throw new UserError('Urus Setia memang boleh melihat senarai pengunjung.');
+    db.prepare('UPDATE admins SET can_list = ? WHERE id = ?').run(req.body.list === '1' ? 1 : 0, a.id);
+    return '/admin/akaun?ok=senarai';
+  }, accounts));
   u.post('/akaun/:id/buang', act((req) => {
     const a = other(req);
     if (a.email === auth.norm(env.ADMIN_EMAIL)) throw new UserError('Akaun utama tidak boleh dibuang.');
@@ -259,7 +267,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     res.redirect(303, `/admin?ok=${open ? 'buka' : 'henti'}`);
   });
   u.get('/pra-daftar.csv', (req, res) => {
-    const y = activeEdition().year;
+    const y = /^\d{4}$/.test(req.query.tahun || '') ? Number(req.query.tahun) : activeEdition().year;
     res.attachment(`akses-hbn-${y}.csv`).type('text/csv').send(K.csv(db.prepare('SELECT * FROM passes WHERE year = ? ORDER BY id').all(y), db.piiKey, malaysiaNow(clock()).date));
   });
   u.post('/tutup', act((req) => {
@@ -291,7 +299,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
   }, newsScreen));
 
   u.param('year', (req, res, next, y) => { req.edition = /^\d{4}$/.test(y) ? edition(y) : null; next(req.edition ? undefined : 'route'); });
-  const edit = (req, res, m = msg(req)) => res.send(A.editPage({ edition: req.edition, admin: req.admin, msg: m }));
+  const edit = (req, res, m = msg(req)) => res.send(A.editPage({ edition: req.edition, admin: req.admin, msg: m, passes: D.counts(db, req.edition.year) }));
   u.get('/:year', (req, res) => edit(req, res));
   u.post('/:year/butiran', act((req) => {
     const { edition: e, body: b } = req, d = e.data, iso = (v) => { const s = str(v, 10); if (s && (!/^\d{4}-\d\d-\d\d$/.test(s) || new Date(`${s}T00:00:00Z`).toJSON()?.slice(0, 10) !== s)) throw new UserError('Tarikh tidak sah.'); return s; };
@@ -300,6 +308,8 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     if (end < start) throw new UserError('Tarikh tamat mesti selepas tarikh mula.');
     if (start && Number(start.slice(0, 4)) !== e.year) throw new UserError(`Tarikh mesti dalam tahun ${e.year}.`);
     if (V.dayCount({ start, end }) > 14) throw new UserError('Acara tidak boleh melebihi 14 hari.');
+    // A wrong date here must never set off the 120-day deletion.
+    if (start && D.lastDay({ start, end }) < malaysiaNow(clock()).date && D.lastDay(d) !== D.lastDay({ start, end }) && db.prepare('SELECT 1 FROM passes WHERE year = ? LIMIT 1').get(e.year)) throw new UserError(`Semak tarikh. Tarikh ini sudah melebihi ${D.KEEP_DAYS} hari, jadi maklumat pengunjung akan dipadam.`);
     const register = str(b.register, 500);
     if (register && !/^https:\/\//i.test(register)) throw new UserError('Pautan pendaftaran mesti bermula dengan https://');
     Object.assign(d, { start, end, venue: str(b.venue, 140), theme: str(b.theme, 100), intro: [str(b.intro_ms, 600), str(b.intro_en, 600)] });

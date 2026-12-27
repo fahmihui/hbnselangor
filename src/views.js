@@ -163,4 +163,4 @@ ${sec(t('posters'), d.posters.length ? shots(d.posters, 'po', 'poster') : '', 'p
 
 const message = (h, p) => `<section class="sec must"><div class="in"><h1>${esc(h)}</h1><p class="lead">${esc(p)}</p></div></section>`;
 
-module.exports = { dayName, layout, home, programmePage, newsPage, archivePage, editionPage, message, stageOf, nowNext, dateRange, dayCount, clock, esc, pick, safeUrl };
+module.exports = { addDays, dayName, layout, home, programmePage, newsPage, archivePage, editionPage, message, stageOf, nowNext, dateRange, dayCount, clock, esc, pick, safeUrl };

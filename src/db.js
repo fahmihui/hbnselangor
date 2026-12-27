@@ -11,6 +11,7 @@ const { loadKey } = require('./profil');
 const SCHEMA = `
 PRAGMA foreign_keys = ON;
 PRAGMA journal_mode = WAL;
+PRAGMA secure_delete = ON;
 
 CREATE TABLE IF NOT EXISTS admins (
   id            INTEGER PRIMARY KEY,
@@ -102,6 +103,12 @@ CREATE TABLE IF NOT EXISTS stamps (
   at         TEXT NOT NULL,
   PRIMARY KEY (pass_id, station_id)
 );
+-- What is left of an edition once its visitors' details are deleted (simpan.js): counts only.
+CREATE TABLE IF NOT EXISTS visitor_totals (
+  year       INTEGER PRIMARY KEY REFERENCES editions(year),
+  data       TEXT NOT NULL,
+  deleted_on TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS stamps_station ON stamps(station_id, at);
 `;
 
@@ -110,7 +117,7 @@ CREATE INDEX IF NOT EXISTS stamps_station ON stamps(station_id, at);
 const PROFILE = { id_enc: 'TEXT', id_hash: 'TEXT', gender: 'TEXT', ethnic: 'TEXT', avatar: 'TEXT', profile_at: 'TEXT' };
 
 // Roles and one-time links, added to databases made before 28 Dec 2026.
-const ROLES = { role: "TEXT NOT NULL DEFAULT 'urusetia'", org: "TEXT NOT NULL DEFAULT ''", invite_hash: 'TEXT', invite_until: 'TEXT' };
+const ROLES = { role: "TEXT NOT NULL DEFAULT 'urusetia'", org: "TEXT NOT NULL DEFAULT ''", invite_hash: 'TEXT', invite_until: 'TEXT', can_list: 'INTEGER NOT NULL DEFAULT 0' };
 
 function openDb(file = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'hbn.db'), env = process.env) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
