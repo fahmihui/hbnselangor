@@ -13,6 +13,7 @@ const P = require('./profil');
 const S = require('./stesen');
 const C = require('./akaun');
 const D = require('./simpan');
+const L = require('./cabutan');
 const { UserError } = require('./errors');
 
 // Pages of the 2025 website, so shared links and search results still work.
@@ -87,7 +88,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
       }
     });
     r.param('token', (req, res, next, k) => { req.pass = db.prepare('SELECT * FROM passes WHERE token = ?').get(k); next(req.pass ? undefined : 'route'); });
-    r.get('/akses/p/:token', (req, res) => show(lang, req, res, { personal: true, path: `/akses/p/${req.pass.token}`, title: en ? 'My passport' : 'Pasport saya', body: K.passPage({ lang, pass: req.pass, url: `${site}/akses/p/${req.pass.token}`, scan: `${site}/s/${req.pass.code}`, stamps: S.passportPages(db, req.pass, lang), key: db.piiKey, today: malaysiaNow(clock()).date, said: req.query.ok === '1' ? (en ? 'Saved.' : 'Disimpan.') : '' }) }));
+    r.get('/akses/p/:token', (req, res) => show(lang, req, res, { personal: true, path: `/akses/p/${req.pass.token}`, title: en ? 'My passport' : 'Pasport saya', body: K.passPage({ lang, pass: req.pass, url: `${site}/akses/p/${req.pass.token}`, scan: `${site}/s/${req.pass.code}`, stamps: L.wonNote(db, req.pass, lang) + S.passportPages(db, req.pass, lang), key: db.piiKey, today: malaysiaNow(clock()).date, said: req.query.ok === '1' ? (en ? 'Saved.' : 'Disimpan.') : '' }) }));
     const profile = (req, res, o = {}) => show(lang, req, res, { personal: true, path: `/akses/p/${req.pass.token}/profil`, title: en ? 'Update profile' : 'Kemaskini profil', body: P.page({ lang, pass: req.pass, key: db.piiKey, today: malaysiaNow(clock()).date, ...o }) });
     r.get('/akses/p/:token/profil', (req, res) => profile(req, res));
     r.post('/akses/p/:token/profil', body, (req, res) => {
@@ -199,7 +200,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     res.status(403).send(A.denied(req.admin));
   });
 
-  const SAID = { laluan: 'Kata laluan ditukar.', keluarkan: 'Akaun dibuang.', senarai: 'Kebenaran senarai pengunjung dikemas kini.', stesen: 'Aktiviti disimpan.', padam: 'Aktiviti dipadam.', bukaimbas: 'Imbasan dibuka.', tutupimbas: 'Imbasan ditutup.', pautan: 'Pautan ditukar. Beri pautan baharu kepada krew.', simpan: 'Disimpan.', siar: 'Pengumuman disiarkan.', turun: 'Pengumuman diturunkan.', tutup: 'Edisi ditutup dan kini di arkib.', gambar: 'Gambar dikemas kini.', buka: 'Pra-Daftar dibuka.', henti: 'Pra-Daftar ditutup.', berita: 'Berita disimpan.', buang: 'Berita dibuang.' };
+  const SAID = { hadiah: 'Hadiah disimpan.', buanghadiah: 'Hadiah dipadam.', undi: 'Keputusan dikemas kini.', laluan: 'Kata laluan ditukar.', keluarkan: 'Akaun dibuang.', senarai: 'Kebenaran senarai pengunjung dikemas kini.', stesen: 'Aktiviti disimpan.', padam: 'Aktiviti dipadam.', bukaimbas: 'Imbasan dibuka.', tutupimbas: 'Imbasan ditutup.', pautan: 'Pautan ditukar. Beri pautan baharu kepada krew.', simpan: 'Disimpan.', siar: 'Pengumuman disiarkan.', turun: 'Pengumuman diturunkan.', tutup: 'Edisi ditutup dan kini di arkib.', gambar: 'Gambar dikemas kini.', buka: 'Pra-Daftar dibuka.', henti: 'Pra-Daftar ditutup.', berita: 'Berita disimpan.', buang: 'Berita dibuang.' };
   const msg = (req) => (Object.hasOwn(SAID, req.query.ok || '') ? { text: SAID[req.query.ok] } : null);
   const dash = (req, res, m = msg(req)) => { const all = editions(); res.send(A.dashboard({ editions: all, announcements: announcements(all.find((e) => e.status === 'active').year), admin: req.admin, msg: m, ...figures(all.find((e) => e.status === 'active').year) })); };
   // Once visitors' details are deleted, their totals stand in for the live figures.
@@ -253,6 +254,37 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     db.prepare('DELETE FROM stations WHERE id = ?').run(req.station.id);
     return '/admin/stesen?ok=padam';
   }, stationPage));
+
+  // Lucky draw, Urus Setia only. Winners are drawn for the active edition; past results stay readable.
+  const drawList = (req, res, m = msg(req)) => {
+    const a = activeEdition(), e = (/^\d{4}$/.test(req.query.tahun || '') && edition(req.query.tahun)) || a;
+    res.send(A.page('Cabutan bertuah', L.body(db, { year: e.year, active: e.year === a.year, note: A.note(m), values: m?.error && !req.prize && req.body?.name_ms !== undefined ? req.body : null }), req.admin));
+  };
+  const drawScreen = (req, res, m) => res.send(L.idle({ prize: req.prize, year: req.prize.year, from: L.pool(db, req.prize.year, req.prize.min_stamps), error: m?.text }));
+  u.param('prize', (req, res, next, id) => { const p = L.get(db, id); req.prize = p?.year === activeEdition().year ? p : null; next(req.prize ? undefined : 'route'); });
+  u.param('draw', (req, res, next, id) => { const d = L.drawOf(db, id); req.draw = d?.year === activeEdition().year && d.pass_id ? d : null; next(req.draw ? undefined : 'route'); });
+  u.get('/cabutan', (req, res) => drawList(req, res));
+  u.post('/cabutan', act((req) => { L.save(db, activeEdition().year, req.body); return '/admin/cabutan?ok=hadiah'; }, drawList));
+  u.get('/cabutan/cuba', (req, res) => res.send(L.practice(activeEdition().year, req.query.roll === '1')));
+  u.get('/cabutan/hadiah/:prize', (req, res) => {
+    const open = L.waiting(db, req.prize);
+    if (open) return res.redirect(303, `/admin/cabutan/undi/${open}`);
+    if (req.prize.won >= req.prize.qty) return res.redirect(303, '/admin/cabutan');
+    drawScreen(req, res);
+  });
+  u.post('/cabutan/hadiah/:prize', act((req) => { L.save(db, req.prize.year, req.body, req.prize); return '/admin/cabutan?ok=hadiah'; }, drawList));
+  u.post('/cabutan/hadiah/:prize/padam', act((req) => {
+    if (req.prize.drawn) throw new UserError('Hadiah ini sudah dicabut, jadi ia tidak boleh dipadam.');
+    db.prepare('DELETE FROM prizes WHERE id = ?').run(req.prize.id);
+    return '/admin/cabutan?ok=buanghadiah';
+  }, drawList));
+  u.post('/cabutan/hadiah/:prize/cabut', act((req) => `/admin/cabutan/undi/${L.draw(db, req.prize, req.admin.name, new Date(clock()).toISOString())}?roll=1`, drawScreen));
+  u.get('/cabutan/undi/:draw', (req, res) => res.send(L.resultPage(db, req.draw, req.query.roll === '1' && req.draw.status === 'baru')));
+  u.post('/cabutan/undi/:draw', act((req) => {
+    L.decide(db, req.draw, req.body.status);
+    if (req.body.dari === 'senarai') return '/admin/cabutan?ok=undi';
+    return req.body.status === 'sah' ? `/admin/cabutan/undi/${req.draw.id}` : `/admin/cabutan/hadiah/${req.draw.prize_id}`;
+  }, drawList));
 
   u.post('/pengumuman', act((req) => {
     const ms = str(req.body.ms, 160), y = db.prepare("SELECT year FROM editions WHERE status = 'active'").get().year;

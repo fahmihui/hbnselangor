@@ -103,6 +103,25 @@ CREATE TABLE IF NOT EXISTS stamps (
   at         TEXT NOT NULL,
   PRIMARY KEY (pass_id, station_id)
 );
+-- Lucky draw. A draw outlives the visitor's details, so the log stays complete without naming anyone.
+-- status: baru = drawn, waiting for the organiser; sah = confirmed winner; batal = absent or not eligible.
+CREATE TABLE IF NOT EXISTS prizes (
+  id         INTEGER PRIMARY KEY,
+  year       INTEGER NOT NULL REFERENCES editions(year),
+  name_ms    TEXT NOT NULL,
+  name_en    TEXT NOT NULL DEFAULT '',
+  qty        INTEGER NOT NULL DEFAULT 1,
+  min_stamps INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS draws (
+  id       INTEGER PRIMARY KEY,
+  prize_id INTEGER NOT NULL REFERENCES prizes(id),
+  pass_id  INTEGER UNIQUE REFERENCES passes(id) ON DELETE SET NULL,
+  pool     INTEGER NOT NULL,             -- how many were eligible
+  by       TEXT NOT NULL,
+  at       TEXT NOT NULL,
+  status   TEXT NOT NULL CHECK (status IN ('baru','sah','batal'))
+);
 -- What is left of an edition once its visitors' details are deleted (simpan.js): counts only.
 CREATE TABLE IF NOT EXISTS visitor_totals (
   year       INTEGER PRIMARY KEY REFERENCES editions(year),
