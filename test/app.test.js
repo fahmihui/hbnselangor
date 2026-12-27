@@ -163,7 +163,7 @@ test('Akses HBN: visitor can stop notifications and delete; organiser gets the l
   await s.login(); await s.post('/admin/pra-daftar', { open: '1' });
   const a = (await s.post('/akses', { ...VISITOR, name: '=1+1' })).headers.get('location').replace('/profil', ''), b = (await s.post('/akses', { ...VISITOR, name: 'Budi' })).headers.get('location').replace('/profil', '');
   assert.equal((await s.post(`${a}/notifikasi`, { on: '0' })).status, 303);
-  assert.match(await s.text('/admin'), /<b>2<\/b> pengunjung berdaftar, <b>1<\/b> menerima[^]*Tahu tentang HBN melalui[^]*TikTok<\/span><b>2/);
+  assert.match(await s.text('/admin'), /berdaftar<\/dt><dd>2<[^]*notifikasi<\/dt><dd>1<[^]*50%[^]*Tahu tentang HBN melalui[^]*TikTok<\/span><b>2 /);
   const csv = await s.text('/admin/pra-daftar.csv');
   assert.match(csv, /"'=1\+1","Belum lengkap","","","","","Klang","aina@contoh\.test","60123456789","TikTok","Tidak"/);
   assert.equal((await s.post(`${b}/padam`, {}, { origin: 'https://jahat.test' })).status, 403);
@@ -208,7 +208,7 @@ test('Akses HBN: the QR code waits for a complete profile', async (t) => {
   assert.equal((await s.post(guest, { avatar: 'layar', ethnic: 'intl', passport: 'ab 123456', dob: '1990-02-01', gender: 'L', agree: '1' })).status, 303);
   assert.match(await s.text(guest.replace('/profil', '')), /•••• 3456[^]*36 years[^]*Male[^]*Non-Malaysian/);
 
-  assert.match(await s.text('/admin'), /<b>2<\/b> profil lengkap[^]*Jantina[^]*Etnik[^]*Bukan Warganegara/);
+  assert.match(await s.text('/admin'), /Profil lengkap<\/dt><dd>2<[^]*67%[^]*Jantina[^]*Etnik[^]*Bukan Warganegara/);
   const csv = await s.text('/admin/pra-daftar.csv');
   assert.match(csv, /"Aina","Lengkap","1234","21","Perempuan","Cina"/); assert.match(csv, /"Budi","Belum lengkap"/); assert.doesNotMatch(csv, /050817/);
 });
@@ -275,7 +275,7 @@ test('Koordinator: one-time link, own password, and no way to visitor details or
   assert.equal((await s.get(link)).status, 404); // used once
   s.as(cookieOf(r));
   const home = await s.text('/admin');
-  assert.match(home, /<b>1<\/b> pengunjung berdaftar/); assert.doesNotMatch(home, /pra-daftar\.csv|Tutup edisi|aina@contoh|60123456789/);
+  assert.match(home, /berdaftar<\/dt><dd>1</); assert.doesNotMatch(home, /pra-daftar\.csv|Tutup edisi|aina@contoh|60123456789/);
   for (const p of ['/admin/pra-daftar.csv', '/admin/berita', '/admin/2027', '/admin/Pra-Daftar.csv', '/admin/akaun/1/buang']) assert.equal((await s.get(p)).status, 403, p);
   for (const p of ['/admin/akaun', '/admin/akaun/1/buang', '/admin/akaun/1/pautan', '/admin/tutup', '/admin/pra-daftar', '/admin/pengumuman', '/admin/2027/butiran']) assert.equal((await s.post(p, { name: 'Lain', email: 'l@contoh.test', role: 'urusetia', confirm: '2027' })).status, 403, p);
   assert.doesNotMatch(await s.text('/admin/akaun'), /urus@contoh\.test|Tambah orang/);

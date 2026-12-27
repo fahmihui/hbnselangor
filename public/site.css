@@ -80,3 +80,6 @@ fieldset{border:0;margin:0 0 20px;padding:0}legend{font-weight:700;padding:0;mar
 @media(prefers-reduced-motion:no-preference){.hit .ink{animation:thump .34s cubic-bezier(.2,.9,.3,1) both}@keyframes thump{0%{transform:scale(1.9);opacity:0}60%{transform:scale(.94);opacity:1}100%{transform:none}}}
 @media(max-width:820px){.stn{grid-template-columns:minmax(0,1fr);gap:20px}}
 .rows a{flex:none}.adm .sec>a+h1{margin-top:12px}
+/* Organiser figures */
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;max-width:820px;margin:18px 0 20px}.kpi div{background:var(--p);border-radius:12px;padding:14px 18px}.kpi dt{color:var(--d);font-weight:600}.kpi dd{margin:0}.kpi dt+dd{font-size:34px;font-weight:800;line-height:1.15;color:var(--t)}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px 48px;margin-top:8px}.chart li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin-bottom:12px}.chart svg{grid-column:1/-1}.chart b .mut{display:inline-block;min-width:44px;text-align:right;font-weight:400}

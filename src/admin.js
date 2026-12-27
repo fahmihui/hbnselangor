@@ -14,16 +14,26 @@ const area = (label, name, value) => `<label>${label}<textarea name="${name}" ro
 
 const loginPage = (n) => page('Log masuk', `<section class="sec nar"><h1>Log masuk penganjur</h1>${note(n)}<form method="post" action="/admin/masuk">${field('E-mel', 'email', '', 'type="email" required autocomplete="username"')}${field('Kata laluan', 'password', '', 'type="password" required autocomplete="current-password"')}<button class="btn">Log masuk</button></form></section>`);
 
+const num = (n) => Number(n).toLocaleString('en');
+const share = (n, of) => { const p = of ? (100 * n) / of : 0; return p && p < 1 ? '<1%' : `${Math.round(p)}%`; };
+// One bar per row, scaled to the longest. SVG because the page's security policy blocks inline styles.
+function bars(title, rows, of) {
+  const top = Math.max(...rows.map((r) => r[1]), 1);
+  return rows.length ? `<div class="chart"><h3>${title}</h3><ul>${rows.map(([k, n]) => `<li><span>${esc(k)}</span><b>${num(n)}${of ? ` <span class="mut">${share(n, of)}</span>` : ''}</b><svg width="100%" height="10" aria-hidden="true"><rect width="100%" height="10" rx="4" fill="#ecebf4"/>${n ? `<rect width="${((100 * n) / top).toFixed(1)}%" height="10" rx="4" fill="#1c1a6b"/>` : ''}</svg></li>`).join('')}</ul></div>` : '';
+}
+const tiles = (rows) => `<dl class="kpi">${rows.map(([k, n, more]) => `<div><dt>${k}</dt><dd>${n}</dd>${more ? `<dd class="mut">${more}</dd>` : ''}</div>`).join('')}</dl>`;
+
 function akses(a, p, all) {
-  const open = Boolean(a.data.prereg), bars = (title, rows) => (rows.length ? `<div><h3>${title}</h3><ul class="rows">${rows.map(([k, n]) => `<li><span>${esc(k)}</span><b>${n}</b></li>`).join('')}</ul></div>` : ''), count = (title, list, rows) => bars(title, list.map(([k, t]) => [t[0], rows.find((x) => x.k === k)?.n]).filter((x) => x[1]));
-  return `<section class="sec"><h2>Akses HBN: Pra-Daftar</h2><p>${open ? 'Borang <b>dibuka</b> di laman utama. Ia tutup sendiri selepas hari terakhir acara.' : 'Borang <b>ditutup</b>. Pengunjung belum boleh mendaftar.'}</p><p><b>${p.total}</b> pengunjung berdaftar, <b>${p.notify}</b> menerima notifikasi, <b>${p.profiles}</b> profil lengkap.</p>
+  const open = Boolean(a.data.prereg), count = (title, list, rows) => bars(title, list.map(([k, t]) => [t[0], rows.find((x) => x.k === k)?.n]).filter((x) => x[1]), p.profiles);
+  return `<section class="sec"><h2>Akses HBN: Pra-Daftar</h2><p>${open ? 'Borang <b>dibuka</b> di laman utama. Ia tutup sendiri selepas hari terakhir acara.' : 'Borang <b>ditutup</b>. Pengunjung belum boleh mendaftar.'}</p>${tiles([['Pengunjung berdaftar', num(p.total)], ['Profil lengkap', num(p.profiles), p.total ? share(p.profiles, p.total) : ''], ['Menerima notifikasi', num(p.notify), p.total ? share(p.notify, p.total) : '']])}
 ${all ? `<div class="row"><form method="post" action="/admin/pra-daftar"><button class="btn${open ? ' o' : ''}" name="open" value="${open ? 0 : 1}">${open ? 'Tutup' : 'Buka'} Pra-Daftar</button></form>${p.total ? '<a class="btn n" href="/admin/pra-daftar.csv">Muat turun senarai (CSV)</a>' : ''}</div>${p.total ? '<p class="mut note">Senarai ini mengandungi e-mel, nombor telefon dan maklumat profil. Jangan kongsi di luar urus setia.</p>' : ''}` : ''}
-<div class="two">${count('Umur', AGES, p.ages)}${count('Jantina', GENDERS, p.genders)}${count('Etnik', ETHNIC, p.ethnics)}${bars('Daerah', p.districts.map((x) => [x.k, x.n]))}</div><div>${bars('Tahu tentang HBN melalui', p.sources.map((x) => [SOURCES.find(([k]) => k === x.k)?.[1][0] || x.k, x.n]))}</div></section>`;
+<div class="charts">${count('Umur', AGES, p.ages)}${count('Jantina', GENDERS, p.genders)}${count('Etnik', ETHNIC, p.ethnics)}${bars('Daerah', p.districts.map((x) => [x.k, x.n]), p.total)}${bars('Tahu tentang HBN melalui', p.sources.map((x) => [SOURCES.find(([k]) => k === x.k)?.[1][0] || x.k, x.n]), p.total)}</div>${p.profiles ? '<p class="mut note">Umur, jantina dan etnik dikira daripada profil yang lengkap sahaja.</p>' : ''}</section>`;
 }
 
 function dashboard({ editions, announcements, admin, msg, passes, stations }) {
   const a = editions.find((e) => e.status === 'active'), when = esc([dateRange(a.data, 'ms'), pick(a.data.venue, 'ms')].filter(Boolean).join(', ') || 'Tarikh dan lokasi belum ditetapkan.');
-  const st = `<section class="sec"><h2>Aktiviti dan stesen</h2><p><b>${stations.length}</b> aktiviti, <b>${stations.reduce((n, s) => n + s.n, 0)}</b> cop diberi. Tambah aktiviti dan dapatkan pautan imbasan untuk krew.</p><p><a class="btn n" href="/admin/stesen">Urus aktiviti dan stesen</a></p></section>`;
+  const given = stations.reduce((n, s) => n + s.n, 0);
+  const st = `<section class="sec"><h2>Aktiviti dan stesen</h2>${tiles([['Aktiviti', num(stations.length)], ['Cop diberi', num(given)], ['Pengunjung ada cop', num(passes.stamped), passes.stamped ? `purata ${(given / passes.stamped).toFixed(1)} cop seorang` : '']])}<p><a class="btn n" href="/admin/stesen">Urus aktiviti dan stesen</a></p>${given ? `<div class="charts">${bars('Cop mengikut stesen', stations.map((s) => [s.name_ms, s.n]).sort((x, y) => y[1] - x[1]))}</div>` : ''}</section>`;
   if (!full(admin)) return page('Koordinator', `<section class="sec"><h1>Edisi ${a.year}</h1><p class="lead">${when}</p>${note(msg)}</section>${st}${akses(a, passes, false)}`, admin);
   return page('Urus', `<section class="sec"><h1>Edisi ${a.year}</h1><p class="lead">${when}</p>${note(msg)}<p><a class="btn n" href="/admin/${a.year}">Kemas kini edisi ${a.year}</a></p></section>
 <section class="sec"><h2>Umumkan sekarang</h2><p class="mut">Muncul di bahagian atas laman utama serta-merta.</p><form method="post" action="/admin/pengumuman">${field('Mesej (BM)', 'ms', '', 'required maxlength="160"')}${field('Mesej (English, pilihan)', 'en', '', 'maxlength="160"')}<button class="btn">Siarkan</button></form>
