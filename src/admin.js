@@ -3,9 +3,10 @@ const { esc, pick, dateRange, clock, dayCount } = require('./views');
 const { AGES, SOURCES } = require('./akses');
 const { ETHNIC, GENDERS } = require('./profil');
 
+const full = (admin) => admin?.role === 'urusetia';
 const page = (title, body, admin) => `<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} | Urus HBN Selangor</title>
 <link rel="icon" href="/img/hbn.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="/site.css"></head><body class="adm">
-<header><div class="in"><a class="lg" href="/admin"><img src="/img/hbn.png" alt="" width="52" height="46"><span>Urus HBN<br>Selangor</span></a>${admin ? '<nav aria-label="Menu"><a href="/admin">Urus</a><a href="/">Lihat laman</a></nav><form method="post" action="/admin/keluar"><button class="lk2">Log keluar</button></form>' : ''}</div></header><main class="in" id="main">${body}</main></body></html>`;
+<header><div class="in"><a class="lg" href="/admin"><img src="/img/hbn.png" alt="" width="52" height="46"><span>Urus HBN<br>Selangor</span></a>${admin ? '<nav aria-label="Menu"><a href="/admin">Urus</a><a href="/admin/akaun">Akaun</a><a href="/">Lihat laman</a></nav><form method="post" action="/admin/keluar"><button class="lk2">Log keluar</button></form>' : ''}</div></header><main class="in" id="main">${body}</main></body></html>`;
 
 const note = (n) => (n ? `<p class="msg${n.error ? ' er' : ''}" role="${n.error ? 'alert' : 'status'}">${esc(n.text)}</p>` : '');
 const field = (label, name, value, attr = '') => `<label>${label}<input name="${name}" value="${esc(value)}" ${attr}></label>`;
@@ -13,20 +14,24 @@ const area = (label, name, value) => `<label>${label}<textarea name="${name}" ro
 
 const loginPage = (n) => page('Log masuk', `<section class="sec nar"><h1>Log masuk penganjur</h1>${note(n)}<form method="post" action="/admin/masuk">${field('E-mel', 'email', '', 'type="email" required autocomplete="username"')}${field('Kata laluan', 'password', '', 'type="password" required autocomplete="current-password"')}<button class="btn">Log masuk</button></form></section>`);
 
-function akses(a, p) {
+function akses(a, p, all) {
   const open = Boolean(a.data.prereg), bars = (title, rows) => (rows.length ? `<div><h3>${title}</h3><ul class="rows">${rows.map(([k, n]) => `<li><span>${esc(k)}</span><b>${n}</b></li>`).join('')}</ul></div>` : ''), count = (title, list, rows) => bars(title, list.map(([k, t]) => [t[0], rows.find((x) => x.k === k)?.n]).filter((x) => x[1]));
   return `<section class="sec"><h2>Akses HBN: Pra-Daftar</h2><p>${open ? 'Borang <b>dibuka</b> di laman utama. Ia tutup sendiri selepas hari terakhir acara.' : 'Borang <b>ditutup</b>. Pengunjung belum boleh mendaftar.'}</p><p><b>${p.total}</b> pengunjung berdaftar, <b>${p.notify}</b> menerima notifikasi, <b>${p.profiles}</b> profil lengkap.</p>
-<div class="row"><form method="post" action="/admin/pra-daftar"><button class="btn${open ? ' o' : ''}" name="open" value="${open ? 0 : 1}">${open ? 'Tutup' : 'Buka'} Pra-Daftar</button></form>${p.total ? '<a class="btn n" href="/admin/pra-daftar.csv">Muat turun senarai (CSV)</a>' : ''}</div>${p.total ? '<p class="mut note">Senarai ini mengandungi e-mel, nombor telefon dan maklumat profil. Jangan kongsi di luar urus setia.</p>' : ''}
+${all ? `<div class="row"><form method="post" action="/admin/pra-daftar"><button class="btn${open ? ' o' : ''}" name="open" value="${open ? 0 : 1}">${open ? 'Tutup' : 'Buka'} Pra-Daftar</button></form>${p.total ? '<a class="btn n" href="/admin/pra-daftar.csv">Muat turun senarai (CSV)</a>' : ''}</div>${p.total ? '<p class="mut note">Senarai ini mengandungi e-mel, nombor telefon dan maklumat profil. Jangan kongsi di luar urus setia.</p>' : ''}` : ''}
 <div class="two">${count('Umur', AGES, p.ages)}${count('Jantina', GENDERS, p.genders)}${count('Etnik', ETHNIC, p.ethnics)}${bars('Daerah', p.districts.map((x) => [x.k, x.n]))}</div><div>${bars('Tahu tentang HBN melalui', p.sources.map((x) => [SOURCES.find(([k]) => k === x.k)?.[1][0] || x.k, x.n]))}</div></section>`;
 }
 
-function dashboard({ editions, announcements, admin, msg, passes }) {
-  const a = editions.find((e) => e.status === 'active');
-  return page('Urus', `<section class="sec"><h1>Edisi ${a.year}</h1><p class="lead">${esc([dateRange(a.data, 'ms'), pick(a.data.venue, 'ms')].filter(Boolean).join(', ') || 'Tarikh dan lokasi belum ditetapkan.')}</p>${note(msg)}<p><a class="btn n" href="/admin/${a.year}">Kemas kini edisi ${a.year}</a></p></section>
+function dashboard({ editions, announcements, admin, msg, passes, stations }) {
+  const a = editions.find((e) => e.status === 'active'), when = esc([dateRange(a.data, 'ms'), pick(a.data.venue, 'ms')].filter(Boolean).join(', ') || 'Tarikh dan lokasi belum ditetapkan.');
+  const st = `<section class="sec"><h2>Aktiviti dan stesen</h2><p><b>${stations.length}</b> aktiviti, <b>${stations.reduce((n, s) => n + s.n, 0)}</b> cop diberi. Tambah aktiviti dan dapatkan pautan imbasan untuk krew.</p><p><a class="btn n" href="/admin/stesen">Urus aktiviti dan stesen</a></p></section>`;
+  if (!full(admin)) return page('Koordinator', `<section class="sec"><h1>Edisi ${a.year}</h1><p class="lead">${when}</p>${note(msg)}</section>${st}${akses(a, passes, false)}`, admin);
+  return page('Urus', `<section class="sec"><h1>Edisi ${a.year}</h1><p class="lead">${when}</p>${note(msg)}<p><a class="btn n" href="/admin/${a.year}">Kemas kini edisi ${a.year}</a></p></section>
 <section class="sec"><h2>Umumkan sekarang</h2><p class="mut">Muncul di bahagian atas laman utama serta-merta.</p><form method="post" action="/admin/pengumuman">${field('Mesej (BM)', 'ms', '', 'required maxlength="160"')}${field('Mesej (English, pilihan)', 'en', '', 'maxlength="160"')}<button class="btn">Siarkan</button></form>
 ${announcements.length ? `<ul class="rows">${announcements.map((x) => `<li><span>${esc(x.ms)}${x.en ? `<br><span class="mut">${esc(x.en)}</span>` : ''}</span><form method="post" action="/admin/pengumuman/${x.id}/padam"><button class="lk2">Turunkan</button></form></li>`).join('')}</ul>` : ''}</section>
-${akses(a, passes)}
+${st}
+${akses(a, passes, true)}
 <section class="sec"><h2>Berita</h2><p>Tambah laporan media dan hebahan yang dipaparkan di halaman Berita.</p><p><a class="btn n" href="/admin/berita">Urus berita</a></p></section>
+<section class="sec"><h2>Akaun</h2><p>Tambah Koordinator atau Urus Setia, dan tukar kata laluan anda.</p><p><a class="btn n" href="/admin/akaun">Urus akaun</a></p></section>
 <section class="sec"><h2>Arkib</h2><ul class="rows">${editions.filter((e) => e.status === 'archived').map((e) => `<li><span><b>${e.year}</b> ${esc(pick(e.data.venue, 'ms'))}</span><a href="/admin/${e.year}">Kemas kini</a></li>`).join('')}</ul></section>
 <section class="sec"><h2>Tutup edisi ${a.year}</h2><p>Edisi ${a.year} dipindahkan ke arkib, pengumuman diturunkan, pautan pendaftaran dan Pra-Daftar ditutup, dan halaman kosong untuk ${a.year + 1} dibuka di laman utama.</p><form method="post" action="/admin/tutup">${field(`Taip ${a.year} untuk mengesahkan`, 'confirm', '', 'required inputmode="numeric" autocomplete="off"')}<button class="btn">Tutup edisi ${a.year}</button></form></section>`, admin);
 }
@@ -48,4 +53,6 @@ function editPage({ edition, admin, msg }) {
 <ul class="gal ph">${d.photos.map((p, i) => `<li><img src="${esc(p.src)}" alt="Gambar ${i + 1}" loading="lazy"><form method="post" action="/admin/${y}/gambar/ubah" class="row"><input type="hidden" name="src" value="${esc(p.src)}">${i ? '<button class="lk2" name="act" value="cover">Jadikan muka depan</button>' : '<b>Muka depan</b>'}<button class="lk2" name="act" value="del">Buang</button></form></li>`).join('')}</ul></section>`, admin);
 }
 
-module.exports = { loginPage, dashboard, editPage, newsScreen };
+const denied = (admin) => page('Tiada akses', '<section class="sec"><h1>Tiada akses</h1><p class="lead">Bahagian ini untuk Urus Setia sahaja.</p><p><a class="btn n" href="/admin">Kembali</a></p></section>', admin);
+
+module.exports = { page, note, denied, loginPage, dashboard, editPage, newsScreen };

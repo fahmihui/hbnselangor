@@ -77,18 +77,49 @@ CREATE TABLE IF NOT EXISTS passes (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (year, code)
 );
+
+-- Activities, each a stamp station. key opens the crew's scan link; day 0 means every day.
+CREATE TABLE IF NOT EXISTS stations (
+  id       INTEGER PRIMARY KEY,
+  year     INTEGER NOT NULL REFERENCES editions(year),
+  key      TEXT NOT NULL UNIQUE,
+  name_ms  TEXT NOT NULL,
+  name_en  TEXT NOT NULL DEFAULT '',
+  about_ms TEXT NOT NULL DEFAULT '',
+  about_en TEXT NOT NULL DEFAULT '',
+  place    TEXT NOT NULL DEFAULT '',
+  day      INTEGER NOT NULL DEFAULT 0,
+  "start"  TEXT NOT NULL DEFAULT '',
+  "end"    TEXT NOT NULL DEFAULT '',
+  mark     INTEGER NOT NULL DEFAULT 0,
+  ink      INTEGER NOT NULL DEFAULT 0,
+  "show"   INTEGER NOT NULL DEFAULT 1,
+  scan     INTEGER NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS stamps (
+  pass_id    INTEGER NOT NULL REFERENCES passes(id) ON DELETE CASCADE,
+  station_id INTEGER NOT NULL REFERENCES stations(id),
+  at         TEXT NOT NULL,
+  PRIMARY KEY (pass_id, station_id)
+);
+CREATE INDEX IF NOT EXISTS stamps_station ON stamps(station_id, at);
 `;
 
 // Profile columns, added to databases made before 28 Dec 2026. id_enc holds the encrypted
 // identity number and date of birth; id_hash (keyed) stops one number registering twice.
 const PROFILE = { id_enc: 'TEXT', id_hash: 'TEXT', gender: 'TEXT', ethnic: 'TEXT', avatar: 'TEXT', profile_at: 'TEXT' };
 
+// Roles and one-time links, added to databases made before 28 Dec 2026.
+const ROLES = { role: "TEXT NOT NULL DEFAULT 'urusetia'", org: "TEXT NOT NULL DEFAULT ''", invite_hash: 'TEXT', invite_until: 'TEXT' };
+
 function openDb(file = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'hbn.db'), env = process.env) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec(SCHEMA);
-  const have = new Set(db.prepare('PRAGMA table_info(passes)').all().map((c) => c.name));
-  for (const [c, type] of Object.entries(PROFILE)) if (!have.has(c)) db.exec(`ALTER TABLE passes ADD COLUMN ${c} ${type}`);
+  for (const [table, cols] of [['passes', PROFILE], ['admins', ROLES]]) {
+    const have = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
+    for (const [c, type] of Object.entries(cols)) if (!have.has(c)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${c} ${type}`);
+  }
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS one_id_a_year ON passes(year, id_hash)');
   db.piiKey = loadKey(file);
   const put = db.prepare(`INSERT INTO editions (year, status, data) VALUES (?, 'archived', ?)
