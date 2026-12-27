@@ -474,7 +474,14 @@ test('rewards that open by themselves: extra draw entry and certificate, from th
   const p = s.db.prepare('SELECT * FROM passes').get(), stamp = (a, b) => { for (let i = a; i <= b; i++) s.db.prepare('INSERT INTO stamps VALUES (?,?,?)').run(p.id, i, `2027-05-15T02:${10 + i}:00Z`); }, entries = () => L.pool(s.db, 2027, 0)[0].entries;
   stamp(1, 8); assert.equal(entries(), 1); assert.match(await s.text(pass), /Lagi 1 cop[^]*Lagi 5 cop/); assert.equal((await s.get(`${pass}/sijil`)).status, 302);
   stamp(9, 9); assert.equal(entries(), 2); assert.match(await s.text(pass), /Penyertaan tambahan sudah dikira/); assert.match(await s.text('/admin/cabutan'), /satu lagi pada 9 cop/);
-  stamp(10, 13); assert.equal(entries(), 2); assert.match(await s.text(`${pass}/sijil`), /<h1>Sijil Pengunjung Aktif HBN<[^]*Aina[^]*13 stesen[^]*15 Mei 2027/); assert.match(await s.text(`/en${pass}/sijil`), /explored 13 stations/);
+  stamp(10, 13); assert.equal(entries(), 2); assert.match(await s.text(pass), /Tercapai\. Sijil anda akan dibuka/); assert.equal((await s.get(`${pass}/sijil`)).status, 302); // not before both have signed
+  const PNG = Buffer.from('89504e470d0a1a0a0000', 'hex'), sign = (who, name, buf = PNG) => { const f = new FormData(); if (name) f.set('name', name); if (buf) f.set('img', new Blob([buf]), 'a.png'); return s.post(`/admin/ganjaran/tandatangan/${who}`, f); };
+  for (const [who, name, buf] of [['mbs', '', PNG], ['mbs', 'Nama', null], ['mbs', 'Nama', Buffer.from('<svg onload=x>')], ['lain', 'Nama', PNG], ['mbs', 'Nama', Buffer.concat([PNG, Buffer.alloc(2 * 1024 * 1024)])]]) assert.equal((await sign(who, name, buf)).status, 400, who + name);
+  assert.equal((await sign('mbs', 'Presiden <Contoh>')).status, 303); assert.equal((await s.get(`${pass}/sijil`)).status, 302); assert.equal((await s.get(`${pass}/sijil/mbs`)).status, 404);
+  assert.equal((await sign('jbsn', 'Pengarah Contoh')).status, 303); assert.equal((await sign('jbsn', 'Pengarah Baharu', null)).status, 303); // the name alone can change
+  assert.match(await s.text(`${pass}/sijil`), /Presiden &#60;Contoh&#62;[^]*Pengarah Baharu/); assert.match(await s.text(`/en${pass}/sijil`), /President<[^]*Director</); assert.match(await s.text('/admin/ganjaran/sijil'), /Ini contoh/);
+  const img = await s.get(`${pass}/sijil/mbs`); assert.equal(img.headers.get('content-type'), 'image/png'); assert.deepEqual(Buffer.from(await img.arrayBuffer()), PNG); assert.equal((await s.get(`${pass}/sijil/logo`)).status, 404);
+  assert.match(await s.text(`${pass}/sijil`), /<h1>Sijil Pengunjung Aktif<[^]*Aina[^]*13 stesen[^]*15 Mei 2027/); assert.match(await s.text(`/en${pass}/sijil`), /explored 13 stations/);
   const link = (await s.text('/admin/ganjaran')).match(/\/krew\/[\w-]{22}/)[0]; s.as(cookieOf(await s.post(link, {})));
   const seen = await s.text(`/s/${p.code}`); assert.match(seen, /Cenderahati/); assert.doesNotMatch(seen, /E-sijil|Penyertaan/);
 });

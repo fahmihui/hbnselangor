@@ -140,6 +140,15 @@ CREATE TABLE IF NOT EXISTS claims (
   at        TEXT NOT NULL,
   UNIQUE (reward_id, pass_id)
 );
+-- Signatures and the JBSN logo on the certificate. Kept here, not in the public upload folder.
+CREATE TABLE IF NOT EXISTS signatures (
+  year INTEGER NOT NULL REFERENCES editions(year),
+  who  TEXT NOT NULL CHECK (who IN ('mbs','jbsn','logo')),
+  name TEXT NOT NULL,
+  ext  TEXT NOT NULL,
+  img  BLOB NOT NULL,
+  PRIMARY KEY (year, who)
+);
 -- The rewards counter's crew link, one for each edition.
 CREATE TABLE IF NOT EXISTS counters (
   year   INTEGER PRIMARY KEY REFERENCES editions(year),

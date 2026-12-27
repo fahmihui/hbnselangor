@@ -104,6 +104,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
       }
     });
     r.get('/akses/p/:token/sijil', (req, res) => { const page = P.done(req.pass) && G.certificate(db, req.pass, lang); if (!page) return res.redirect(302, here(`/akses/p/${req.pass.token}`)); res.set('Cache-Control', 'no-store').send(page); });
+    r.get('/akses/p/:token/sijil/:who', (req, res, next) => { const i = P.done(req.pass) && G.opened(db, req.pass) && G.signImage(db, req.pass.year, req.params.who); if (!i) return next(); res.set('Cache-Control', 'no-store').type(i.ext).send(Buffer.from(i.img)); });
     r.post('/akses/p/:token/notifikasi', body, (req, res) => {
       if (!sameOrigin(req)) return res.status(403).send('Permintaan ditolak.');
       db.prepare('UPDATE passes SET notify = ? WHERE id = ?').run(req.body?.on === '1' ? 1 : 0, req.pass.id);
@@ -215,7 +216,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     res.status(403).send(A.denied(req.admin));
   });
 
-  const SAID = { ganjaran: 'Ganjaran disimpan.', buangganjaran: 'Ganjaran dipadam.', bukakaunter: 'Kaunter dibuka.', tutupkaunter: 'Kaunter ditutup.', pautankaunter: 'Pautan ditukar. Beri pautan baharu kepada krew kaunter.', hadiah: 'Hadiah disimpan.', buanghadiah: 'Hadiah dipadam.', undi: 'Keputusan dikemas kini.', laluan: 'Kata laluan ditukar.', keluarkan: 'Akaun dibuang.', senarai: 'Kebenaran senarai pengunjung dikemas kini.', stesen: 'Aktiviti disimpan.', padam: 'Aktiviti dipadam.', bukaimbas: 'Imbasan dibuka.', tutupimbas: 'Imbasan ditutup.', pautan: 'Pautan ditukar. Beri pautan baharu kepada krew.', simpan: 'Disimpan.', siar: 'Pengumuman disiarkan.', turun: 'Pengumuman diturunkan.', tutup: 'Edisi ditutup dan kini di arkib.', gambar: 'Gambar dikemas kini.', buka: 'Pra-Daftar dibuka.', henti: 'Pra-Daftar ditutup.', berita: 'Berita disimpan.', buang: 'Berita dibuang.' };
+  const SAID = { tandatangan: 'Tandatangan sijil disimpan.', ganjaran: 'Ganjaran disimpan.', buangganjaran: 'Ganjaran dipadam.', bukakaunter: 'Kaunter dibuka.', tutupkaunter: 'Kaunter ditutup.', pautankaunter: 'Pautan ditukar. Beri pautan baharu kepada krew kaunter.', hadiah: 'Hadiah disimpan.', buanghadiah: 'Hadiah dipadam.', undi: 'Keputusan dikemas kini.', laluan: 'Kata laluan ditukar.', keluarkan: 'Akaun dibuang.', senarai: 'Kebenaran senarai pengunjung dikemas kini.', stesen: 'Aktiviti disimpan.', padam: 'Aktiviti dipadam.', bukaimbas: 'Imbasan dibuka.', tutupimbas: 'Imbasan ditutup.', pautan: 'Pautan ditukar. Beri pautan baharu kepada krew.', simpan: 'Disimpan.', siar: 'Pengumuman disiarkan.', turun: 'Pengumuman diturunkan.', tutup: 'Edisi ditutup dan kini di arkib.', gambar: 'Gambar dikemas kini.', buka: 'Pra-Daftar dibuka.', henti: 'Pra-Daftar ditutup.', berita: 'Berita disimpan.', buang: 'Berita dibuang.' };
   const msg = (req) => (Object.hasOwn(SAID, req.query.ok || '') ? { text: SAID[req.query.ok] } : null);
   const dash = (req, res, m = msg(req)) => { const all = editions(); res.send(A.dashboard({ editions: all, announcements: announcements(all.find((e) => e.status === 'active').year), admin: req.admin, msg: m, ...figures(all.find((e) => e.status === 'active').year) })); };
   // Once visitors' details are deleted, their totals stand in for the live figures.
@@ -273,7 +274,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
   // Rewards, Urus Setia only
   const rewardList = (req, res, m = msg(req)) => {
     const a = activeEdition(), e = (/^\d{4}$/.test(req.query.tahun || '') && edition(req.query.tahun)) || a;
-    res.send(A.page('Ganjaran', G.body(db, { year: e.year, active: e.year === a.year, site, stations: S.list(db, e.year).filter((s) => s.show).length, note: A.note(m), values: m?.error && !req.reward ? req.body : null }), req.admin));
+    res.send(A.page('Ganjaran', G.body(db, { year: e.year, active: e.year === a.year, site, stations: S.list(db, e.year).filter((s) => s.show).length, note: A.note(m), values: m?.error && !req.reward && req.body?.kind ? req.body : null }), req.admin));
   };
   u.param('reward', (req, res, next, id) => { const r = G.get(db, id); req.reward = r?.year === activeEdition().year ? r : null; next(req.reward ? undefined : 'route'); });
   u.get('/ganjaran', (req, res) => rewardList(req, res));
@@ -281,6 +282,18 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
   u.post('/ganjaran/cadangan', act(() => { const y = activeEdition().year; if (!G.list(db, y).length) tx(db, () => { for (const r of G.STARTER) G.save(db, y, r); }); return '/admin/ganjaran?ok=ganjaran'; }, rewardList));
   u.post('/ganjaran/kaunter', (req, res) => { const on = req.body?.open === '1' ? 1 : 0; db.prepare('UPDATE counters SET "open" = ? WHERE year = ?').run(on, activeEdition().year); res.redirect(303, `/admin/ganjaran?ok=${on ? 'bukakaunter' : 'tutupkaunter'}`); });
   u.post('/ganjaran/pautan', (req, res) => { G.setKey(db, activeEdition().year); res.redirect(303, '/admin/ganjaran?ok=pautankaunter'); });
+  u.get('/ganjaran/sijil', (req, res) => res.send(G.sample(db, activeEdition().year, clock())));
+  u.get('/ganjaran/sijil/:who', (req, res, next) => { const i = G.signImage(db, activeEdition().year, req.params.who); if (!i) return next(); res.type(i.ext).send(Buffer.from(i.img)); });
+  const signUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 3 } }).single('img');
+  u.post('/ganjaran/tandatangan/:who', (req, res, next) => signUpload(req, res, (err) => {
+    if (err instanceof multer.MulterError) { res.status(400); return rewardList(req, res, { error: true, text: 'Pilih satu gambar bawah 2 MB.' }); }
+    next(err);
+  }), act((req) => {
+    const ext = req.file && TYPES.find(([, ok]) => ok(req.file.buffer))?.[0];
+    if (req.file && !ext) throw new UserError('Pilih gambar PNG, JPG atau WebP.');
+    G.saveSign(db, activeEdition().year, req.params.who, req.body?.name, req.file && { ext, buffer: req.file.buffer });
+    return '/admin/ganjaran?ok=tandatangan';
+  }, rewardList));
   u.post('/ganjaran/:reward', act((req) => { G.save(db, req.reward.year, req.body, req.reward); return '/admin/ganjaran?ok=ganjaran'; }, rewardList));
   u.post('/ganjaran/:reward/padam', act((req) => {
     if (req.reward.n) throw new UserError('Ganjaran ini sudah diberi, jadi ia tidak boleh dipadam.');
