@@ -132,9 +132,10 @@ ${pick(d.intro, lang) ? `<section class="sec"><div class="in"><p class="lead">${
 ${news.length ? `<section class="sec"><div class="in"><div class="row sp"><h2>${t('news')}</h2>${btn(u('/berita'), t('allNews'), true)}</div>${newsList(news.slice(0, 4), lang)}</div></section>` : ''}`;
 }
 
-function programmePage({ active, now, lang }) {
+const dayName = (start, n, lang) => { const iso = addDays(start, n - 1); return `${DAYS[lang][utc(iso).getUTCDay()]}, ${longDate(iso, lang)}`; };
+function programmePage({ active, now, lang, more = '' }) {
   const { t } = helpers(lang), d = active.data;
-  return `<section class="sec"><div class="in"><h1>${t('programme')} ${active.year}</h1>${programmeList(d, lang, nowNext(d, now).current) || `<p class="lead">${t('empty')}</p>`}</div></section>`;
+  return `<section class="sec"><div class="in"><h1>${t('programme')} ${active.year}</h1>${programmeList(d, lang, nowNext(d, now).current) || (more ? '' : `<p class="lead">${t('empty')}</p>`)}</div></section>${more}`;
 }
 
 function archivePage({ archived, lang }) {
@@ -162,4 +163,4 @@ ${sec(t('posters'), d.posters.length ? shots(d.posters, 'po', 'poster') : '', 'p
 
 const message = (h, p) => `<section class="sec must"><div class="in"><h1>${esc(h)}</h1><p class="lead">${esc(p)}</p></div></section>`;
 
-module.exports = { layout, home, programmePage, newsPage, archivePage, editionPage, message, stageOf, nowNext, dateRange, dayCount, clock, esc, pick, safeUrl };
+module.exports = { dayName, layout, home, programmePage, newsPage, archivePage, editionPage, message, stageOf, nowNext, dateRange, dayCount, clock, esc, pick, safeUrl };

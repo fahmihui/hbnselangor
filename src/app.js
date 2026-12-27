@@ -10,6 +10,8 @@ const V = require('./views');
 const A = require('./admin');
 const K = require('./akses');
 const P = require('./profil');
+const S = require('./stesen');
+const C = require('./akaun');
 const { UserError } = require('./errors');
 
 // Pages of the 2025 website, so shared links and search results still work.
@@ -55,7 +57,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     const r = express.Router(), en = lang === 'en';
     const split = () => { const all = editions(); return { active: all.find((e) => e.status === 'active'), archived: all.filter((e) => e.status === 'archived') }; };
     r.get('/', (req, res) => { const s = split(); show(lang, req, res, { path: '/', body: V.home({ ...s, announcements: announcements(s.active.year), now: malaysiaNow(clock()), lang, prereg: preregOpen(s.active), news: news() }) }); });
-    r.get('/atur-cara', (req, res) => show(lang, req, res, { path: '/atur-cara', title: en ? 'Programme' : 'Atur cara', body: V.programmePage({ ...split(), now: malaysiaNow(clock()), lang }) }));
+    r.get('/atur-cara', (req, res) => show(lang, req, res, { path: '/atur-cara', title: en ? 'Programme' : 'Atur cara', body: (() => { const s = split(); return V.programmePage({ ...s, now: malaysiaNow(clock()), lang, more: S.publicList(S.list(db, s.active.year), s.active.data, lang) }); })() }));
     r.get('/berita', (req, res) => show(lang, req, res, { path: '/berita', title: en ? 'News' : 'Berita', body: V.newsPage({ news: news(), lang }) }));
     r.get('/arkib', (req, res) => show(lang, req, res, { path: '/arkib', title: en ? 'Archive' : 'Arkib', body: V.archivePage({ ...split(), lang }) }));
 
@@ -84,7 +86,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
       }
     });
     r.param('token', (req, res, next, k) => { req.pass = db.prepare('SELECT * FROM passes WHERE token = ?').get(k); next(req.pass ? undefined : 'route'); });
-    r.get('/akses/p/:token', (req, res) => show(lang, req, res, { personal: true, path: `/akses/p/${req.pass.token}`, title: en ? 'My passport' : 'Pasport saya', body: K.passPage({ lang, pass: req.pass, url: `${site}/akses/p/${req.pass.token}`, key: db.piiKey, today: malaysiaNow(clock()).date, said: req.query.ok === '1' ? (en ? 'Saved.' : 'Disimpan.') : '' }) }));
+    r.get('/akses/p/:token', (req, res) => show(lang, req, res, { personal: true, path: `/akses/p/${req.pass.token}`, title: en ? 'My passport' : 'Pasport saya', body: K.passPage({ lang, pass: req.pass, url: `${site}/akses/p/${req.pass.token}`, scan: `${site}/s/${req.pass.code}`, stamps: S.passportPages(db, req.pass, lang), key: db.piiKey, today: malaysiaNow(clock()).date, said: req.query.ok === '1' ? (en ? 'Saved.' : 'Disimpan.') : '' }) }));
     const profile = (req, res, o = {}) => show(lang, req, res, { personal: true, path: `/akses/p/${req.pass.token}/profil`, title: en ? 'Update profile' : 'Kemaskini profil', body: P.page({ lang, pass: req.pass, key: db.piiKey, today: malaysiaNow(clock()).date, ...o }) });
     r.get('/akses/p/:token/profil', (req, res) => profile(req, res));
     r.post('/akses/p/:token/profil', body, (req, res) => {
@@ -118,11 +120,48 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     app.use(en ? '/en' : '/', r);
   }
   for (const [from, to] of Object.entries(OLD)) app.get(from, (req, res) => res.redirect(301, to));
-  app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /akses/p/\nDisallow: /en/akses/p/\nSitemap: ${site}/sitemap.xml\n`));
+  app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /akses/p/\nDisallow: /en/akses/p/\nDisallow: /krew\nDisallow: /s/\nSitemap: ${site}/sitemap.xml\n`));
   app.get('/sitemap.xml', (req, res) => {
     const paths = ['/', '/atur-cara', ...(preregOpen(activeEdition()) ? ['/akses'] : []), '/berita', '/arkib', ...editions().filter((e) => e.status === 'archived').map((e) => `/${e.year}`)];
     res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.flatMap((p) => [p, p === '/' ? '/en' : `/en${p}`]).map((p) => `<url><loc>${V.esc(site + p)}</loc></url>`).join('')}</urlset>`);
   });
+
+  // ---- Station crew: no account, the station link puts a cookie on the phone
+  const crew = express.Router(), crewForm = express.urlencoded({ extended: false, limit: '2kb' });
+  const passByCode = (code) => db.prepare('SELECT * FROM passes WHERE code = ? AND year = ?').get(String(code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10), activeEdition().year);
+  const crewOf = (req) => S.byKey(db, S.crewKey(req), activeEdition().year);
+  crew.use((req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    if (req.method !== 'GET' && !sameOrigin(req)) return res.status(403).send('Permintaan ditolak.');
+    next();
+  });
+  crew.get('/s/:code', (req, res) => {
+    const st = crewOf(req);
+    if (!st) return res.send(S.scanInfo()); // the same page for any code, so it tells an outsider nothing
+    const pass = passByCode(req.params.code);
+    if (!pass) return res.status(404).send(S.crewPass({ st }));
+    res.send(S.crewPass({ st, pass, at: db.prepare('SELECT at FROM stamps WHERE pass_id = ? AND station_id = ?').get(pass.id, st.id)?.at, total: db.prepare('SELECT COUNT(*) n FROM stamps WHERE pass_id = ?').get(pass.id).n }));
+  });
+  crew.get('/krew', (req, res) => {
+    const st = crewOf(req);
+    if (!st) return res.status(404).send(S.crewEnded());
+    const midnight = new Date(Date.parse(`${malaysiaNow(clock()).date}T00:00:00+08:00`)).toISOString();
+    res.send(S.crewHome(st, db.prepare('SELECT COUNT(*) n FROM stamps WHERE station_id = ? AND at >= ?').get(st.id, midnight).n, req.query.ok === 'batal' ? { text: 'Cop dibatalkan.' } : null));
+  });
+  crew.post(['/krew/cop', '/krew/batal', '/krew/cari'], crewForm, (req, res) => {
+    const st = crewOf(req), what = req.path.slice(6);
+    if (!st) return res.status(403).send(S.crewEnded());
+    const pass = passByCode(req.body?.code);
+    if (!pass) return res.status(404).send(S.crewPass({ st }));
+    if (what === 'batal') { db.prepare('DELETE FROM stamps WHERE pass_id = ? AND station_id = ?').run(pass.id, st.id); return res.redirect(303, '/krew?ok=batal'); }
+    if (what === 'cop' && P.done(pass)) db.prepare('INSERT OR IGNORE INTO stamps (pass_id, station_id, at) VALUES (?,?,?)').run(pass.id, st.id, new Date(clock()).toISOString());
+    res.redirect(303, `/s/${pass.code}`);
+  });
+  crew.post('/krew/keluar', (req, res) => res.set('Set-Cookie', S.crewCookie('', prod)).redirect(303, '/'));
+  crew.get('/krew/:key', (req, res) => { const st = S.byKey(db, req.params.key, activeEdition().year); if (!st) return res.status(404).send(S.crewEnded()); res.send(S.crewStart(st)); });
+  crew.post('/krew/:key', (req, res) => { const st = S.byKey(db, req.params.key, activeEdition().year); if (!st) return res.status(404).send(S.crewEnded()); res.set('Set-Cookie', S.crewCookie(st.key, prod)).redirect(303, '/krew'); });
+  // Mounted by path so its no-store and origin checks stay off the rest of the site.
+  app.use((req, res, next) => (/^\/(krew|s)(\/|$)/i.test(req.path) ? crew(req, res, next) : next()));
 
   // ---- Organiser screen
   const u = express.Router();
@@ -139,13 +178,30 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
       res.status(401).send(A.loginPage({ error: true, text: e.message }));
     }
   });
+  const inviteFor = (req, res) => { const a = C.invited(db, req.params.token, clock()); if (!a) res.status(404).send(A.page('Pautan tidak sah', C.expiredBody)); return a; };
+  u.get('/jemputan/:token', (req, res) => { const a = inviteFor(req, res); if (a) res.send(A.page('Tetapkan kata laluan', C.inviteBody(a, ''))); });
+  u.post('/jemputan/:token', (req, res) => {
+    const a = inviteFor(req, res);
+    if (!a) return;
+    try { C.setPassword(db, a.id, req.body || {}); } catch (e) {
+      if (!(e instanceof UserError)) throw e;
+      return res.status(400).send(A.page('Tetapkan kata laluan', C.inviteBody(a, A.note({ error: true, text: e.message }))));
+    }
+    res.set('Set-Cookie', auth.cookie(auth.openSession(db, a.id), prod)).redirect(303, '/admin');
+  });
   u.use((req, res, next) => { if (req.admin) return next(); if (req.method === 'GET') return res.send(A.loginPage()); res.redirect(303, '/admin'); });
   u.post('/keluar', (req, res) => { auth.logout(db, req); res.set('Set-Cookie', auth.cookie('', prod)).redirect(303, '/'); });
 
-  const SAID = { simpan: 'Disimpan.', siar: 'Pengumuman disiarkan.', turun: 'Pengumuman diturunkan.', tutup: 'Edisi ditutup dan kini di arkib.', gambar: 'Gambar dikemas kini.', buka: 'Pra-Daftar dibuka.', henti: 'Pra-Daftar ditutup.', berita: 'Berita disimpan.', buang: 'Berita dibuang.' };
+  // A Koordinator reaches only these; every other organiser page, old or new, is Urus Setia's.
+  u.use((req, res, next) => {
+    if (req.admin.role === 'urusetia' || /^\/(stesen(\/.*)?|akaun\/kata-laluan)?$/.test(req.path) || (req.method === 'GET' && req.path === '/akaun')) return next();
+    res.status(403).send(A.denied(req.admin));
+  });
+
+  const SAID = { laluan: 'Kata laluan ditukar.', keluarkan: 'Akaun dibuang.', stesen: 'Aktiviti disimpan.', padam: 'Aktiviti dipadam.', bukaimbas: 'Imbasan dibuka.', tutupimbas: 'Imbasan ditutup.', pautan: 'Pautan ditukar. Beri pautan baharu kepada krew.', simpan: 'Disimpan.', siar: 'Pengumuman disiarkan.', turun: 'Pengumuman diturunkan.', tutup: 'Edisi ditutup dan kini di arkib.', gambar: 'Gambar dikemas kini.', buka: 'Pra-Daftar dibuka.', henti: 'Pra-Daftar ditutup.', berita: 'Berita disimpan.', buang: 'Berita dibuang.' };
   const msg = (req) => (Object.hasOwn(SAID, req.query.ok || '') ? { text: SAID[req.query.ok] } : null);
-  const dash = (req, res, m = msg(req)) => { const all = editions(); res.send(A.dashboard({ editions: all, announcements: announcements(all.find((e) => e.status === 'active').year), admin: req.admin, msg: m, passes: passCounts(all.find((e) => e.status === 'active').year) })); };
-  const passCounts = (y) => ({ ...db.prepare('SELECT COUNT(*) total, COALESCE(SUM(notify), 0) notify FROM passes WHERE year = ?').get(y), profiles: db.prepare('SELECT COUNT(profile_at) n FROM passes WHERE year = ?').get(y).n, ages: db.prepare('SELECT age k, COUNT(*) n FROM passes WHERE year = ? GROUP BY age').all(y), genders: db.prepare('SELECT gender k, COUNT(*) n FROM passes WHERE year = ? GROUP BY gender').all(y), ethnics: db.prepare('SELECT ethnic k, COUNT(*) n FROM passes WHERE year = ? GROUP BY ethnic').all(y), districts: db.prepare('SELECT district k, COUNT(*) n FROM passes WHERE year = ? GROUP BY district ORDER BY n DESC').all(y), sources: db.prepare('SELECT source k, COUNT(*) n FROM passes WHERE year = ? GROUP BY source ORDER BY n DESC').all(y) });
+  const dash = (req, res, m = msg(req)) => { const all = editions(); res.send(A.dashboard({ editions: all, announcements: announcements(all.find((e) => e.status === 'active').year), admin: req.admin, msg: m, passes: passCounts(all.find((e) => e.status === 'active').year), stations: S.list(db, all.find((e) => e.status === 'active').year) })); };
+  const passCounts = (y) => ({ stamped: db.prepare('SELECT COUNT(DISTINCT pass_id) n FROM stamps JOIN stations ON id = station_id WHERE year = ?').get(y).n, ...db.prepare('SELECT COUNT(*) total, COALESCE(SUM(notify), 0) notify FROM passes WHERE year = ?').get(y), profiles: db.prepare('SELECT COUNT(profile_at) n FROM passes WHERE year = ?').get(y).n, ages: db.prepare('SELECT age k, COUNT(*) n FROM passes WHERE year = ? GROUP BY age').all(y), genders: db.prepare('SELECT gender k, COUNT(*) n FROM passes WHERE year = ? GROUP BY gender').all(y), ethnics: db.prepare('SELECT ethnic k, COUNT(*) n FROM passes WHERE year = ? GROUP BY ethnic').all(y), districts: db.prepare('SELECT district k, COUNT(*) n FROM passes WHERE year = ? GROUP BY district ORDER BY n DESC').all(y), sources: db.prepare('SELECT source k, COUNT(*) n FROM passes WHERE year = ? GROUP BY source ORDER BY n DESC').all(y) });
   const str = (v, max) => String(v ?? '').trim().slice(0, max);
   const act = (fn, back) => (req, res) => {
     try { res.redirect(303, fn(req)); } catch (e) {
@@ -154,6 +210,42 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     }
   };
   u.get('/', (req, res) => dash(req, res));
+
+  const accounts = (req, res, m = msg(req), link) => res.send(A.page('Akaun', C.body({ admin: req.admin, admins: db.prepare('SELECT * FROM admins ORDER BY id').all(), main: auth.norm(env.ADMIN_EMAIL), note: A.note(m), link, values: m?.error ? req.body : {} }), req.admin));
+  const inviteLink = (req, res, { name, token }) => accounts(req, res, { text: 'Pautan sudah dibuat.' }, { name, url: `${site}/admin/jemputan/${token}` });
+  const other = (req) => { const a = db.prepare('SELECT * FROM admins WHERE id = ?').get(Number(req.params.id) || 0); if (!a || a.id === req.admin.id) throw new UserError('Akaun itu tidak boleh diubah di sini.'); return a; };
+  const tryTo = (fn, back) => (req, res) => { try { fn(req, res); } catch (e) { if (!(e instanceof UserError)) throw e; res.status(400); back(req, res, { error: true, text: e.message }); } };
+  u.get('/akaun', (req, res) => accounts(req, res));
+  u.post('/akaun/kata-laluan', tryTo((req, res) => {
+    if (!auth.verifyPassword(req.body.current, db.prepare('SELECT password_hash FROM admins WHERE id = ?').get(req.admin.id).password_hash)) throw new UserError('Kata laluan sekarang tidak betul.');
+    C.setPassword(db, req.admin.id, req.body);
+    res.set('Set-Cookie', auth.cookie(auth.openSession(db, req.admin.id), prod)).redirect(303, '/admin/akaun?ok=laluan');
+  }, accounts));
+  u.post('/akaun', tryTo((req, res) => inviteLink(req, res, C.add(db, req.body, clock())), accounts));
+  u.post('/akaun/:id/pautan', tryTo((req, res) => { const a = other(req); inviteLink(req, res, { name: a.name, token: C.invite(db, a.id, clock()) }); }, accounts));
+  u.post('/akaun/:id/buang', act((req) => {
+    const a = other(req);
+    if (a.email === auth.norm(env.ADMIN_EMAIL)) throw new UserError('Akaun utama tidak boleh dibuang.');
+    db.prepare('DELETE FROM admins WHERE id = ?').run(a.id);
+    return '/admin/akaun?ok=keluarkan';
+  }, accounts));
+
+  const eventDays = () => Math.max(V.dayCount(activeEdition().data), 2);
+  const stationList = (req, res, m = msg(req)) => { const y = activeEdition().year; res.send(A.page('Aktiviti dan stesen', S.listBody({ stations: S.list(db, y), days: eventDays(), year: y, note: A.note(m), values: m?.error ? req.body : null }), req.admin)); };
+  const stationPage = (req, res, m = msg(req)) => res.send(A.page(req.station.name_ms, S.stationBody({ s: req.station, days: eventDays(), site, note: A.note(m), values: m?.error && req.body?.name_ms !== undefined ? req.body : null }), req.admin));
+  u.param('station', (req, res, next, id) => { const s = S.get(db, id); req.station = s?.year === activeEdition().year ? s : null; next(req.station ? undefined : 'route'); });
+  u.get('/stesen', (req, res) => stationList(req, res));
+  u.post('/stesen', act((req) => `/admin/stesen/${S.save(db, activeEdition().year, eventDays(), req.body)}?ok=stesen`, stationList));
+  u.get('/stesen/:station', (req, res) => stationPage(req, res));
+  u.post('/stesen/:station', act((req) => `/admin/stesen/${S.save(db, req.station.year, eventDays(), req.body, req.station.id)}?ok=stesen`, stationPage));
+  u.post('/stesen/:station/imbas', (req, res) => { const on = req.body?.scan === '1' ? 1 : 0; db.prepare('UPDATE stations SET scan = ? WHERE id = ?').run(on, req.station.id); res.redirect(303, `/admin/stesen/${req.station.id}?ok=${on ? 'bukaimbas' : 'tutupimbas'}`); });
+  u.post('/stesen/:station/pautan', (req, res) => { db.prepare('UPDATE stations SET key = ? WHERE id = ?').run(S.newKey(), req.station.id); res.redirect(303, `/admin/stesen/${req.station.id}?ok=pautan`); });
+  u.post('/stesen/:station/padam', act((req) => {
+    if (req.station.n) throw new UserError('Aktiviti ini sudah ada cop, jadi ia tidak boleh dipadam.');
+    db.prepare('DELETE FROM stations WHERE id = ?').run(req.station.id);
+    return '/admin/stesen?ok=padam';
+  }, stationPage));
+
   u.post('/pengumuman', act((req) => {
     const ms = str(req.body.ms, 160), y = db.prepare("SELECT year FROM editions WHERE status = 'active'").get().year;
     if (!ms) throw new UserError('Sila isi mesej BM.');

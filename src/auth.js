@@ -31,24 +31,27 @@ function login(db, email, password) {
   const recent = f && Date.now() - f.first < WINDOW;
   if (recent && f.count >= 8) throw new UserError('Terlalu banyak cubaan. Sila cuba lagi selepas 15 minit.');
   const row = db.prepare('SELECT id, password_hash FROM admins WHERE email = ?').get(key);
-  if (!row || !verifyPassword(password || '', row.password_hash)) {
+  if (!row || !row.password_hash || !verifyPassword(password || '', row.password_hash)) { // no hash: invited, no password yet
     if (failures.size > 5000) failures.clear();
     failures.set(key, recent ? { ...f, count: f.count + 1 } : { count: 1, first: Date.now() });
     throw new UserError('E-mel atau kata laluan tidak betul.');
   }
   failures.delete(key);
+  return openSession(db, row.id);
+}
+function openSession(db, adminId) {
   const id = crypto.randomBytes(32).toString('base64url');
   db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(new Date().toISOString());
-  db.prepare('INSERT INTO sessions (id, admin_id, expires_at) VALUES (?,?,?)').run(id, row.id, new Date(Date.now() + SESSION_HOURS * 3600e3).toISOString());
+  db.prepare('INSERT INTO sessions (id, admin_id, expires_at) VALUES (?,?,?)').run(id, adminId, new Date(Date.now() + SESSION_HOURS * 3600e3).toISOString());
   return id;
 }
 
 const sidOf = (req) => (req.headers.cookie || '').split(';').map((c) => c.trim()).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
 const adminOf = (db, req) => {
   const sid = sidOf(req);
-  return sid ? db.prepare('SELECT a.id, a.name FROM sessions s JOIN admins a ON a.id = s.admin_id WHERE s.id = ? AND s.expires_at > ?').get(sid, new Date().toISOString()) : null;
+  return sid ? db.prepare('SELECT a.id, a.name, a.email, a.role FROM sessions s JOIN admins a ON a.id = s.admin_id WHERE s.id = ? AND s.expires_at > ?').get(sid, new Date().toISOString()) : null;
 };
 const logout = (db, req) => db.prepare('DELETE FROM sessions WHERE id = ?').run(sidOf(req) || '');
 const cookie = (sid, secure) => `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${sid ? SESSION_HOURS * 3600 : 0}${secure ? '; Secure' : ''}`;
 
-module.exports = { seedAdmin, login, logout, adminOf, cookie };
+module.exports = { norm, hashPassword, verifyPassword, openSession, seedAdmin, login, logout, adminOf, cookie };

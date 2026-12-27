@@ -12,7 +12,9 @@ Laman Hari Belia Negara Peringkat Negeri Selangor: edisi aktif di laman utama, s
 - `/akses` **Pra-Daftar Akses HBN**: nama penuh, daerah, e-mel, telefon dan bagaimana pengunjung tahu tentang HBN. Kemudian **Kemaskini profil** (`/akses/p/<token>/profil`): avatar (lukisan di `public/avatar`), etnik dan no. kad pengenalan; umur dan jantina dijana daripada nombor itu. Bukan Warganegara mengisi nombor pasport, tarikh lahir dan jantina. Kod QR pada pasport digital dikunci sehingga profil lengkap. Ditutup sehingga penganjur membukanya di `/admin`, dan tutup sendiri selepas hari terakhir acara.
 - No. kad pengenalan disimpan tersulit (AES-256-GCM). Kunci `pii.key` dibuat sendiri di sebelah `DB_FILE`; sandarkan kedua-dua fail bersama. Skrin dan CSV hanya menunjukkan 4 digit terakhir, dan satu nombor hanya boleh didaftarkan sekali bagi setiap edisi.
 - E-mel dan telefon dikumpul dengan persetujuan untuk notifikasi program HBN Selangor sahaja. Hanya hubungi baris "Notifikasi: Ya" dalam CSV. Laman ini belum menghantar notifikasi.
-- Belum dibina: imbasan kru, cop, ganjaran dan cabutan bertuah.
+- `/admin/akaun` akaun: **Urus Setia** (semua akses) dan **Koordinator** (aktiviti, stesen dan jumlah pengunjung sahaja; tiada e-mel, telefon atau kad pengenalan). Orang baharu menetapkan kata laluan melalui pautan sekali guna yang tamat dalam 7 hari. Akaun `ADMIN_EMAIL` tidak boleh dibuang.
+- `/admin/stesen` aktiviti. Setiap aktiviti ialah stesen cop dengan pautan krew (`/krew/<kunci>`), tanpa akaun. Selepas pautan dibuka sekali di telefon krew, kamera telefon mengimbas kod QR pasport (`/s/<No. akses>`) dan krew menekan **Beri cop**. Orang lain yang mengimbas kod itu tidak nampak apa-apa maklumat pengunjung.
+- Belum dibina: ganjaran, cabutan bertuah dan penghantaran notifikasi.
 
 ## Hostinger (Node.js web app)
 

@@ -20,7 +20,7 @@ async function start(t, now = '2027-01-05T10:00:00') {
   const get = (p) => fetch(base + p, { redirect: 'manual', headers: { cookie } });
   const post = (p, body, headers = {}) => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { cookie, origin: base, ...headers }, body: body instanceof FormData ? body : new URLSearchParams(body) });
   const login = async () => { const r = await post('/admin/masuk', { email: ENV.ADMIN_EMAIL, password: ENV.ADMIN_PASSWORD }); assert.equal(r.status, 303); cookie = r.headers.get('set-cookie').split(';')[0]; };
-  return { db, dir, state, get, post, login, text: async (p) => (await get(p)).text() };
+  return { db, dir, state, get, post, login, as: (c = '') => { const was = cookie; cookie = c; return was; }, text: async (p) => (await get(p)).text() };
 }
 const DETAILS = { start: '2027-05-15', end: '2027-05-16', venue: 'Stadium Contoh', theme: 'Tema', intro_ms: 'Pengenalan BM', intro_en: '', register: 'https://contoh.test/daftar' };
 
@@ -163,7 +163,7 @@ test('Akses HBN: visitor can stop notifications and delete; organiser gets the l
   await s.login(); await s.post('/admin/pra-daftar', { open: '1' });
   const a = (await s.post('/akses', { ...VISITOR, name: '=1+1' })).headers.get('location').replace('/profil', ''), b = (await s.post('/akses', { ...VISITOR, name: 'Budi' })).headers.get('location').replace('/profil', '');
   assert.equal((await s.post(`${a}/notifikasi`, { on: '0' })).status, 303);
-  assert.match(await s.text('/admin'), /<b>2<\/b> pengunjung berdaftar, <b>1<\/b> menerima[^]*Tahu tentang HBN melalui[^]*TikTok<\/span><b>2/);
+  assert.match(await s.text('/admin'), /berdaftar<\/dt><dd>2<[^]*notifikasi<\/dt><dd>1<[^]*50%[^]*Tahu tentang HBN melalui[^]*TikTok<\/span><b>2 /);
   const csv = await s.text('/admin/pra-daftar.csv');
   assert.match(csv, /"'=1\+1","Belum lengkap","","","","","Klang","aina@contoh\.test","60123456789","TikTok","Tidak"/);
   assert.equal((await s.post(`${b}/padam`, {}, { origin: 'https://jahat.test' })).status, 403);
@@ -208,7 +208,7 @@ test('Akses HBN: the QR code waits for a complete profile', async (t) => {
   assert.equal((await s.post(guest, { avatar: 'layar', ethnic: 'intl', passport: 'ab 123456', dob: '1990-02-01', gender: 'L', agree: '1' })).status, 303);
   assert.match(await s.text(guest.replace('/profil', '')), /•••• 3456[^]*36 years[^]*Male[^]*Non-Malaysian/);
 
-  assert.match(await s.text('/admin'), /<b>2<\/b> profil lengkap[^]*Jantina[^]*Etnik[^]*Bukan Warganegara/);
+  assert.match(await s.text('/admin'), /Profil lengkap<\/dt><dd>2<[^]*67%[^]*Jantina[^]*Etnik[^]*Bukan Warganegara/);
   const csv = await s.text('/admin/pra-daftar.csv');
   assert.match(csv, /"Aina","Lengkap","1234","21","Perempuan","Cina"/); assert.match(csv, /"Budi","Belum lengkap"/); assert.doesNotMatch(csv, /050817/);
 });
@@ -254,4 +254,97 @@ test('news: listed by year in both languages, on its edition and the front page,
   await s.post('/admin/berita', { id: id(null), del: '1' });
   await s.post('/admin/berita', { id: id('2025-star'), del: '1' });
   assert.doesNotMatch(await s.text('/berita'), /Tajuk baharu|The Star/);
+});
+
+const PROFILE = { avatar: 'songkok', ethnic: 'melayu', ic: '050817-10-1233', agree: '1' };
+const cookieOf = (r) => r.headers.get('set-cookie').split(';')[0];
+async function koordinator(s, over = {}) {
+  const html = await (await s.post('/admin/akaun', { name: 'Kak Contoh', email: 'Koor@contoh.test', org: 'Jabatan Belia', role: 'koordinator', ...over })).text();
+  return html.match(/\/admin\/jemputan\/[\w-]+/)[0];
+}
+
+test('Koordinator: one-time link, own password, and no way to visitor details or accounts', async (t) => {
+  const s = await start(t); await s.login(); await s.post('/admin/pra-daftar', { open: '1' }); await s.post('/akses', VISITOR);
+  for (const bad of [{ name: '' }, { email: 'x' }, { role: 'raja' }, { email: ENV.ADMIN_EMAIL }]) assert.equal((await s.post('/admin/akaun', { name: 'Kak Contoh', email: 'k@contoh.test', role: 'koordinator', ...bad })).status, 400, JSON.stringify(bad));
+  const link = await koordinator(s), boss = s.as();
+  assert.doesNotMatch(JSON.stringify(s.db.prepare('SELECT * FROM admins').all()), new RegExp(link.split('/').pop())); // only its hash is kept
+  assert.equal((await s.post('/admin/masuk', { email: 'koor@contoh.test', password: '' })).status, 401); // no password yet
+  assert.match(await s.text(link), /Kak Contoh[^]*Koordinator/);
+  for (const bad of [{ password: 'pendek', again: 'pendek' }, { password: 'panjang-cukup', again: 'lain-sekali' }]) assert.equal((await s.post(link, bad)).status, 400);
+  const r = await s.post(link, { password: 'panjang-cukup', again: 'panjang-cukup' }); assert.equal(r.status, 303);
+  assert.equal((await s.get(link)).status, 404); // used once
+  s.as(cookieOf(r));
+  const home = await s.text('/admin');
+  assert.match(home, /berdaftar<\/dt><dd>1</); assert.doesNotMatch(home, /pra-daftar\.csv|Tutup edisi|aina@contoh|60123456789/);
+  for (const p of ['/admin/pra-daftar.csv', '/admin/berita', '/admin/2027', '/admin/Pra-Daftar.csv', '/admin/akaun/1/buang']) assert.equal((await s.get(p)).status, 403, p);
+  for (const p of ['/admin/akaun', '/admin/akaun/1/buang', '/admin/akaun/1/pautan', '/admin/tutup', '/admin/pra-daftar', '/admin/pengumuman', '/admin/2027/butiran']) assert.equal((await s.post(p, { name: 'Lain', email: 'l@contoh.test', role: 'urusetia', confirm: '2027' })).status, 403, p);
+  assert.doesNotMatch(await s.text('/admin/akaun'), /urus@contoh\.test|Tambah orang/);
+  assert.equal((await s.post('/admin/akaun/kata-laluan', { current: 'salah', password: 'baharu-sekali', again: 'baharu-sekali' })).status, 400);
+  const changed = await s.post('/admin/akaun/kata-laluan', { current: 'panjang-cukup', password: 'baharu-sekali', again: 'baharu-sekali' }); assert.equal(changed.status, 303);
+  assert.match(await s.text('/admin'), /Log masuk penganjur/); // old sessions end
+  const koor = cookieOf(changed); s.as(koor); assert.match(await s.text('/admin'), /Aktiviti dan stesen/);
+
+  s.as(boss);
+  assert.equal((await s.post('/admin/akaun/1/buang', {})).status, 400); // not yourself
+  const id = s.db.prepare("SELECT id FROM admins WHERE role = 'koordinator'").get().id;
+  assert.equal((await s.post(`/admin/akaun/${id}/buang`, {})).status, 303);
+  s.as(koor); assert.match(await s.text('/admin'), /Log masuk penganjur/);
+});
+
+test('an invitation ends after 7 days, and the main account cannot be removed', async (t) => {
+  const s = await start(t); await s.login();
+  const link = await koordinator(s, { role: 'urusetia' });
+  const r = await s.post(link, { password: 'panjang-cukup', again: 'panjang-cukup' }); s.as(cookieOf(r));
+  assert.equal((await s.post('/admin/akaun/1/buang', {})).status, 400);
+  const late = await koordinator(s, { email: 'lewat@contoh.test' });
+  s.state.now += 7 * 864e5 + 1000; assert.equal((await s.get(late)).status, 404);
+});
+
+const STATION = { name_ms: 'Port <Gaming>', name_en: 'Gaming port', place: 'Dewan A', day: '1', start: '10:00', end: '17:00', mark: '6', ink: '1', show: '1' };
+test('activities become stamp stations: crew link, scan, stamp, undo', async (t) => {
+  const s = await start(t); await s.login(); await s.post('/admin/pra-daftar', { open: '1' });
+  for (const bad of [{ name_ms: '' }, { start: '25:00' }, { end: '09:00' }, { start: '' }]) assert.equal((await s.post('/admin/stesen', { ...STATION, ...bad })).status, 400, JSON.stringify(bad));
+  const page = (await s.post('/admin/stesen', STATION)).headers.get('location').split('?')[0];
+  const keyOf = async () => (await s.text(page)).match(/\/krew\/[\w-]{22}/)[0], link = await keyOf(), boss = s.as();
+  assert.match(await s.text('/en/atur-cara'), /Activities and stamp stations[^]*Gaming port[^]*Day 1, 10\.00 am to 5\.00 pm, Dewan A/);
+  assert.match(await s.text('/atur-cara'), /Port &#60;Gaming&#62;/);
+
+  const form = (await s.post('/akses', VISITOR)).headers.get('location'), pass = form.replace('/profil', ''), code = s.db.prepare('SELECT code FROM passes').get().code;
+  const outsider = await s.text(`/s/${code}`);
+  assert.equal(outsider, await s.text('/s/TIADA1')); assert.doesNotMatch(outsider, /Aina/);
+  assert.equal((await s.post('/krew/cop', { code })).status, 403);
+
+  const crew = cookieOf(await s.post(link, {})); s.as(crew);
+  assert.equal((await s.get('/krew')).status, 200); assert.equal((await s.get('/s/TIADA1')).status, 404);
+  await s.post('/krew/cop', { code }); assert.match(await s.text(`/s/${code}`), /Profil belum lengkap/);
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM stamps').get().n, 0);
+  await s.post(form, PROFILE);
+  assert.match(await s.text(pass), /0 daripada 1 cop/);
+  const ask = await s.text(`/s/${code}`); assert.match(ask, /Beri cop/); assert.doesNotMatch(ask, /1233|60123456789|aina@/);
+  assert.equal((await s.post('/krew/cop', { code }, { origin: 'https://jahat.test' })).status, 403);
+  assert.equal((await s.post('/krew/cari', { code: ` ${code.toLowerCase()} ` })).headers.get('location'), `/s/${code}`);
+  for (let i = 0; i < 2; i++) assert.equal((await s.post('/krew/cop', { code })).status, 303);
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM stamps').get().n, 1);
+  assert.match(await s.text(`/s/${code}`), /sudah diberi, 10\.00 pagi/); assert.match(await s.text('/krew'), /<b>1<\/b> cop diberi hari ini/);
+  assert.match(await s.text(pass), /1 daripada 1 cop[^]*5 JAN 2027/); assert.match(await s.text(pass.replace('/akses', '/en/akses')), /1 of 1 stamps/);
+
+  s.as(boss); assert.equal((await s.post(`${page}/padam`, {})).status, 400); // has a stamp
+  await s.post(`${page}/imbas`, { scan: '0' }); s.as(crew);
+  assert.equal((await s.get('/krew')).status, 404); assert.equal((await s.post('/krew/batal', { code })).status, 403);
+  s.as(boss); await s.post(`${page}/imbas`, { scan: '1' }); s.as(crew);
+  assert.equal((await s.post('/krew/batal', { code })).status, 303); assert.equal(s.db.prepare('SELECT COUNT(*) n FROM stamps').get().n, 0);
+  await s.post('/krew/cop', { code }); await s.post(`${pass}/padam`, {}); // deleting a passport takes its stamps along
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM stamps').get().n, 0);
+
+  s.as(boss); await s.post(`${page}/pautan`, {}); assert.notEqual(await keyOf(), link); s.as(crew); assert.equal((await s.get('/krew')).status, 404);
+  s.as(boss); await s.post(page, { ...STATION, show: '' }); assert.doesNotMatch(await s.text('/atur-cara'), /Gaming/);
+  assert.equal((await s.post(`${page}/padam`, {})).status, 303);
+});
+
+test('organiser accounts from before roles stay Urus Setia', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hbn-')), 'a.db');
+  let db = openDb(file, ENV);
+  for (const c of ['role', 'org', 'invite_hash', 'invite_until']) db.exec(`ALTER TABLE admins DROP COLUMN ${c}`);
+  db.close(); db = openDb(file, ENV);
+  assert.equal(db.prepare('SELECT role FROM admins').get().role, 'urusetia'); db.close();
 });
