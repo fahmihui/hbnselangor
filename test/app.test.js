@@ -387,3 +387,48 @@ test('the consent wording names who gets the details, how long, the draw and the
   const form = (await s.post('/akses', VISITOR)).headers.get('location');
   assert.match(await s.text(form), /berkongsi dengan JBSN[^]*120 hari selepas acara/); assert.match(await s.text(`/en${form}`), /share them with JBSN[^]*120 days/);
 });
+
+test('lucky draw: eligible visitors only, one draw per press, redraw, and results without names after deletion', async (t) => {
+  const L = require('../src/cabutan'), { purge } = require('../src/simpan'), s = await start(t); await s.login(); await s.post('/admin/2027/butiran', DETAILS);
+  const add = (n, done = true) => s.db.prepare("INSERT INTO passes (year, code, token, name, age, district, email, phone, source, profile_at) VALUES (2027,?,?,?,'18-24','Klang','a@contoh.test','60123456789','tiktok',?)").run(`KOD${n}AA`.slice(0, 6), `t${n}`.padEnd(22, 'x'), `Peserta <${n}>`, done ? '2027-01-01' : null).lastInsertRowid;
+  const ids = [2, 3, 4].map((n) => add(n)); add(5, false);
+  for (const bad of [{ name_ms: '' }, { qty: '0' }, { qty: '1.5' }, { min_stamps: '-1' }]) assert.equal((await s.post('/admin/cabutan', { name_ms: 'Basikal', qty: '2', min_stamps: '0', ...bad })).status, 400, JSON.stringify(bad));
+  await s.post('/admin/cabutan', { name_ms: 'Basikal', name_en: 'Bicycle', qty: '2', min_stamps: '0' }); await s.post('/admin/cabutan', { name_ms: 'Telefon', qty: '1', min_stamps: '1' });
+  assert.match(await s.text('/admin/cabutan'), /3 orang sekarang[^]*0 orang sekarang/);
+  assert.equal((await s.post('/admin/cabutan/hadiah/2/cabut', {})).status, 400); // nobody has a stamp
+  const press = async () => (await s.post('/admin/cabutan/hadiah/1/cabut', {})).headers.get('location');
+  const first = await press(); assert.equal(await press(), first); // pressed twice, drawn once
+  const page = await s.text(first), d1 = s.db.prepare('SELECT * FROM draws').get(), who = s.db.prepare('SELECT * FROM passes WHERE id = ?').get(d1.pass_id);
+  assert.equal(d1.pool, 3); assert.ok(ids.includes(who.id)); assert.match(page, new RegExp(`Sahkan pemenang`)); assert.doesNotMatch(page, /<script|style=|60123456789|a@contoh|Peserta </);
+  const reel = [...page.match(/class="run"[^]*?<\/ul>/)[0].matchAll(/<span>(.*?)<\/span>/g)].map((m) => m[1]);
+  assert.equal(reel.length, 48); assert.equal(reel[46], who.name.replace('<', '&#60;').replace('>', '&#62;')); // where site.css stops
+  assert.equal([...page.matchAll(/([A-Z0-9])<\/i>/g)].map((m) => m[1]).join(''), who.code);
+  assert.equal((await s.get('/admin/cabutan/hadiah/1')).headers.get('location'), '/admin/cabutan/undi/1');
+  await s.post('/admin/cabutan/undi/1', { status: 'batal' });
+  for (let i = 0; i < 2; i++) await s.post((await press()).split('?')[0], { status: 'sah' });
+  const drawn = s.db.prepare('SELECT pass_id, status FROM draws').all(); assert.equal(new Set(drawn.map((d) => d.pass_id)).size, 3); // nobody twice
+  assert.equal((await s.post('/admin/cabutan/hadiah/1/cabut', {})).status, 400); // all winners found
+  assert.equal((await s.post('/admin/cabutan/undi/1', { status: 'sah' })).status, 400);
+  assert.equal((await s.post('/admin/cabutan/hadiah/1', { name_ms: 'Basikal', qty: '1', min_stamps: '0' })).status, 400);
+  assert.equal((await s.post('/admin/cabutan/hadiah/1/padam', {})).status, 400); assert.equal((await s.post('/admin/cabutan/hadiah/2/padam', {})).status, 303);
+  const won = s.db.prepare('SELECT token FROM passes WHERE id = ?').get(drawn[1].pass_id).token, lost = s.db.prepare('SELECT token FROM passes WHERE id = ?').get(drawn[0].pass_id).token;
+  assert.match(L.wonNote(s.db, { id: drawn[1].pass_id }, 'en'), /won the lucky draw: Bicycle/); assert.equal(L.wonNote(s.db, { id: drawn[0].pass_id }, 'ms'), ''); assert.ok(won !== lost);
+  assert.match(await s.text('/admin/cabutan'), /tel:\+60123456789/);
+  for (const p of ['/admin/cabutan/cuba', '/admin/cabutan/cuba?roll=1']) assert.match(await s.text(p), /LATIHAN/);
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM draws').get().n, 3); // practice saves nothing
+
+  const boss = s.as(cookieOf(await s.post(await koordinator(s, { list: '1' }), { password: 'panjang-cukup', again: 'panjang-cukup' })));
+  assert.equal((await s.get('/admin/cabutan')).status, 403); assert.equal((await s.post('/admin/cabutan/hadiah/1/cabut', {})).status, 403);
+  s.as(); assert.equal((await s.post('/admin/cabutan/hadiah/1/cabut', {})).headers.get('location'), '/admin'); s.as(boss);
+
+  s.state.now = at('2027-09-20T10:00:00'); await s.login(); await s.post('/admin/tutup', { confirm: '2027' }); assert.deepEqual(purge(s.db, '2027-09-20'), [2027]);
+  const past = await s.text('/admin/cabutan?tahun=2027'); assert.match(past, /2 pemenang[^]*Pendaftaran sudah dipadam/); assert.doesNotMatch(past, /Peserta|tel:|Tambah hadiah/);
+});
+
+test('every eligible visitor can win', () => {
+  const L = require('../src/cabutan'), db = openDb(':memory:', ENV), hits = new Map();
+  for (let n = 0; n < 5; n++) db.prepare("INSERT INTO passes (year, code, token, name, age, district, email, phone, source, profile_at) VALUES (2027,?,?,'Nama','','Klang','','','','x')").run(`K${n}`, `t${n}`);
+  L.save(db, 2027, { name_ms: 'Hadiah', qty: '1', min_stamps: '0' });
+  for (let i = 0; i < 2000; i++) { const id = L.draw(db, L.get(db, 1), 'Ujian', '2027-05-15T00:00:00Z'), w = L.drawOf(db, id).pass_id; hits.set(w, (hits.get(w) || 0) + 1); db.exec('DELETE FROM draws'); }
+  assert.equal(hits.size, 5); for (const n of hits.values()) assert.ok(n > 280 && n < 520, String(n)); // 400 expected; beyond six standard deviations fails
+});
