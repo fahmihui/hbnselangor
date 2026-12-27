@@ -4,6 +4,7 @@ const { DatabaseSync } = require('node:sqlite');
 const fs = require('node:fs');
 const path = require('node:path');
 const { EDITIONS, BLANK, FIRST_ACTIVE } = require('./seed');
+const NEWS = require('./news-seed');
 const { seedAdmin } = require('./auth');
 
 const SCHEMA = `
@@ -40,6 +41,23 @@ CREATE TABLE IF NOT EXISTS announcements (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- News and media reports, each linking to the original. seed is the key in news-seed.js;
+-- a removed seed row stays, hidden, so a restart does not bring it back.
+CREATE TABLE IF NOT EXISTS news (
+  id       INTEGER PRIMARY KEY,
+  seed     TEXT UNIQUE,
+  date     TEXT NOT NULL,
+  source   TEXT NOT NULL,
+  url      TEXT NOT NULL,
+  title_ms TEXT NOT NULL,
+  title_en TEXT NOT NULL DEFAULT '',
+  sum_ms   TEXT NOT NULL DEFAULT '',
+  sum_en   TEXT NOT NULL DEFAULT '',
+  img      TEXT NOT NULL DEFAULT '',
+  edited   INTEGER NOT NULL DEFAULT 0,
+  hidden   INTEGER NOT NULL DEFAULT 0
+);
+
 -- Akses HBN pre-registration. token opens the visitor's passport page; code is the
 -- short number printed on it. email and phone are for programme notifications only.
 CREATE TABLE IF NOT EXISTS passes (
@@ -67,6 +85,9 @@ function openDb(file = process.env.DB_FILE || path.join(__dirname, '..', 'data',
   const put = db.prepare(`INSERT INTO editions (year, status, data) VALUES (?, 'archived', ?)
     ON CONFLICT(year) DO UPDATE SET data = excluded.data WHERE edited = 0`);
   for (const [year, data] of Object.entries(EDITIONS)) put.run(Number(year), JSON.stringify({ ...BLANK, ...data }));
+  const news = db.prepare(`INSERT INTO news (seed, date, source, url, title_ms, title_en, sum_ms, sum_en, img) VALUES (?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(seed) DO UPDATE SET date = excluded.date, source = excluded.source, url = excluded.url, title_ms = excluded.title_ms, title_en = excluded.title_en, sum_ms = excluded.sum_ms, sum_en = excluded.sum_en, img = excluded.img WHERE edited = 0`);
+  for (const [key, date, source, url, title, sum, img] of NEWS) news.run(key, date, source, url, ...(Array.isArray(title) ? title : [title, '']), ...sum, img ? `/img/${img}` : '');
   if (!db.prepare("SELECT 1 FROM editions WHERE status = 'active'").get()) {
     db.prepare("INSERT INTO editions (year, status, data, edited) VALUES (?, 'active', ?, 1)").run(FIRST_ACTIVE, JSON.stringify(BLANK));
   }

@@ -25,7 +25,7 @@ function clock(hhmm, lang) {
 }
 
 const T = {
-  home: ['Utama', 'Home'], akses: ['Akses HBN', 'Akses HBN'], programme: ['Atur cara', 'Programme'], archive: ['Arkib', 'Archive'], menu: ['Menu utama', 'Main menu'],
+  home: ['Utama', 'Home'], akses: ['Akses HBN', 'Akses HBN'], programme: ['Atur cara', 'Programme'], archive: ['Arkib', 'Archive'], news: ['Berita', 'News'], allNews: ['Semua berita', 'All news'], menu: ['Menu utama', 'Main menu'],
   state: ['Hari Belia Negara Peringkat Negeri Selangor', 'National Youth Day, Selangor State Level'],
   source: ['Maklumat edisi lepas diambil daripada hebahan rasmi MBS dan JBSN Selangor.', 'Past edition details come from official MBS and JBSN Selangor announcements.'],
   past: ['Edisi terdahulu', 'Past editions'], all: ['Semua edisi', 'All editions'], full: ['Buka arkib', 'Open the archive'],
@@ -33,6 +33,7 @@ const T = {
   gallery: ['Galeri', 'Gallery'], posters: ['Poster', 'Posters'], maps: ['Pelan lantai', 'Floor plans'], activities: ['Pengisian', 'Activities'], districts: ['Semarak HBN di daerah', 'Semarak HBN in the districts'],
   links: ['Album dan video', 'Albums and videos'], photosBy: ['Gambar:', 'Photos:'], soon: ['Akan diumumkan', 'To be announced'],
   register: ['Daftar sekarang', 'Register now'], prereg: ['Pra-Daftar Akses HBN', 'Pre-register: Akses HBN'], see: ['Lihat atur cara', 'See the programme'], skip: ['Terus ke kandungan', 'Skip to content'],
+  read: ['Baca di', 'Read at'], noNews: ['Belum ada berita.', 'No news yet.'],
   empty: ['Atur cara akan disiarkan di sini.', 'The programme will be posted here.'],
 };
 
@@ -44,7 +45,7 @@ function helpers(lang) {
 
 function layout({ lang, path, title, desc, body, year, site, image, akses, noindex }) {
   const { t, u } = helpers(lang), full = title ? `${title} | HBN Selangor` : `HBN Selangor ${year}`;
-  const nav = [['/', 'home'], ['/atur-cara', 'programme'], ...(akses ? [['/akses', 'akses']] : []), ['/arkib', 'archive']];
+  const nav = [['/', 'home'], ['/atur-cara', 'programme'], ...(akses ? [['/akses', 'akses']] : []), ['/berita', 'news'], ['/arkib', 'archive']];
   const here = (p) => p === path || (p === '/arkib' && /^\/\d{4}$/.test(path)) || (p === '/akses' && path.startsWith('/akses/'));
   const other = helpers(lang === 'en' ? 'ms' : 'en').u(path);
   return `<!DOCTYPE html>
@@ -65,6 +66,18 @@ ${noindex ? '<meta name="robots" content="noindex">' : ''}<link rel="canonical" 
 function card(e, lang) {
   const { u, img, L } = helpers(lang), d = e.data, cover = d.photos[0] || d.posters[0];
   return `<a class="ed" href="${u(`/${e.year}`)}">${cover ? img(cover, `HBN Selangor ${e.year}`) : `<div class="ph big">${e.year}</div>`}<div class="t"><div class="big">${e.year}</div><b>${L(d.venue)}</b><br>${esc(dateRange(d, lang))}</div></a>`;
+}
+
+// n: rows of the news table. Every item links to the original report.
+function newsList(rows, lang, tag = 'h3') {
+  const { t } = helpers(lang);
+  return `<ul class="nws">${rows.map((n) => `<li${n.img ? '' : ' class="np"'}>${n.img ? `<img src="${esc(n.img)}" alt="" loading="lazy" width="600" height="400">` : ''}<div><p class="mut sm"><time datetime="${n.date}">${longDate(n.date, lang)}</time>, ${esc(n.source)}</p><${tag}>${esc(pick([n.title_ms, n.title_en], lang))}</${tag}>${n.sum_ms ? `<p>${esc(pick([n.sum_ms, n.sum_en], lang))}</p>` : ''}<a class="rd" href="${esc(safeUrl(n.url))}">${t('read')} ${/^https:\/\/beliaselangor\.com\//.test(n.url) ? 'beliaselangor.com' : esc(n.source)}<span class="vh">: ${esc(pick([n.title_ms, n.title_en], lang))}</span></a></div></li>`).join('')}</ul>`;
+}
+
+function newsPage({ news, lang }) {
+  const { t } = helpers(lang), en = lang === 'en', years = [...new Set(news.map((n) => n.date.slice(0, 4)))];
+  return `<section class="must sec"><div class="in"><h1>${en ? 'HBN Selangor news' : 'Berita HBN Selangor'}</h1><p class="lead">${en ? 'Media reports and MBS announcements. Each item opens the original.' : 'Laporan media dan hebahan MBS. Setiap berita membuka laman asal.'}</p>${years.length > 1 ? `<nav class="yrs" aria-label="${en ? 'Year' : 'Tahun'}">${years.map((y) => `<a class="btn o" href="#b${y}">${y}</a>`).join('')}</nav>` : ''}</div></section>
+${years.map((y) => `<section class="sec" id="b${y}"><div class="in"><h2>${y}</h2>${newsList(news.filter((n) => n.date.startsWith(y)), lang)}</div></section>`).join('') || `<section class="sec"><div class="in"><p>${t('noNews')}</p></div></section>`}`;
 }
 
 function programmeList(d, lang, current) {
@@ -90,7 +103,7 @@ function stageOf(d, now) {
   return now.date <= (d.end || d.start) ? 'live' : 'after';
 }
 
-function home({ active, archived, announcements, now, lang, prereg }) {
+function home({ active, archived, announcements, now, lang, prereg, news = [] }) {
   const { t, L, u } = helpers(lang), d = active.data, stage = stageOf(d, now), en = lang === 'en', last = archived[0];
   const btn = (href, text, o) => `<a class="btn${o ? ' o' : ''}" href="${esc(href)}">${text}</a>`;
   const reg = safeUrl(d.register), where = [dateRange(d, lang), pick(d.venue, lang)].filter(Boolean).join(', ');
@@ -115,7 +128,8 @@ function home({ active, archived, announcements, now, lang, prereg }) {
 <section class="hero"><div class="bolt" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="in"><div class="tx"><h1>${H[0]}</h1><p>${esc(H[1])}</p><div class="row">${H[2]}</div></div></div></section><div class="edge"></div>
 ${strip ? `<section class="black sec"><div class="in now">${strip}</div></section>` : ''}
 ${pick(d.intro, lang) ? `<section class="sec"><div class="in"><p class="lead">${L(d.intro)}</p></div></section>` : ''}
-<section class="must sec"><div class="in"><div class="row sp"><h2>${t('past')}</h2>${btn(u('/arkib'), t('full'))}</div><div class="cards">${archived.slice(0, 3).map((e) => card(e, lang)).join('')}</div></div></section>`;
+<section class="must sec"><div class="in"><div class="row sp"><h2>${t('past')}</h2>${btn(u('/arkib'), t('full'))}</div><div class="cards">${archived.slice(0, 3).map((e) => card(e, lang)).join('')}</div></div></section>
+${news.length ? `<section class="sec"><div class="in"><div class="row sp"><h2>${t('news')}</h2>${btn(u('/berita'), t('allNews'), true)}</div>${newsList(news.slice(0, 4), lang)}</div></section>` : ''}`;
 }
 
 function programmePage({ active, now, lang }) {
@@ -129,7 +143,7 @@ function archivePage({ archived, lang }) {
 <section class="sec"><div class="in"><h2>${en ? 'Have memories from earlier editions?' : 'Ada kenangan edisi lebih awal?'}</h2><p class="lead">${en ? 'We are collecting photos and programme books from before 2024. Contact MBS if you have any.' : 'Kami sedang mengumpul gambar dan buku program sebelum 2024. Hubungi MBS jika anda menyimpannya.'}</p></div></section>`;
 }
 
-function editionPage({ edition, lang }) {
+function editionPage({ edition, lang, news = [] }) {
   const { t, L, u, img } = helpers(lang), d = edition.data, y = edition.year, en = lang === 'en';
   const facts = [[T.date, dateRange(d, lang)], [T.venue, d.venue], [T.theme, d.theme], ...d.facts].filter((f) => pick(f[1], lang));
   const shots = (list, cls, word) => `<div class="gal ${cls}">${list.map((p, i) => `<a href="${esc(p.src)}">${img(p, `HBN Selangor ${y}, ${word} ${i + 1}`)}</a>`).join('')}</div>`;
@@ -137,6 +151,7 @@ function editionPage({ edition, lang }) {
   const sec = (title, html, id = '') => (html ? `<section class="sec"${id && ` id="${id}"`}><div class="in"><h2>${title}</h2>${html}</div></section>` : '');
   return `<section class="must sec"><div class="in"><a href="${u('/arkib')}"><b>${t('all')}</b></a><h1>HBN Selangor ${y}</h1><p class="lead">${L(d.intro)}</p><dl class="fact">${facts.map((f) => `<div><dt>${L(f[0])}</dt><dd>${L(f[1])}</dd></div>`).join('')}</dl></div></section>
 ${sec(t('gallery'), (d.photos.length ? shots(d.photos, '', en ? 'photo' : 'gambar') : '') + (credits.length ? `<p class="mut note">${t('photosBy')} ${credits.map(esc).join(', ')}</p>` : '') + (d.galleryNote ? `<p class="mut note">${L(d.galleryNote)}</p>` : ''), 'galeri')}
+${sec(t('news'), news.length ? `${newsList(news.slice(0, 4), lang)}${news.length > 4 ? `<p class="note"><a class="btn o" href="${u('/berita')}#b${y}">${en ? `All ${y} news` : `Semua berita ${y}`} (${news.length})</a></p>` : ''}` : '', 'berita')}
 ${sec(t('links'), d.links.length ? `<ul class="lk">${d.links.filter((l) => safeUrl(l[1])).map((l) => `<li><a class="btn o" href="${esc(l[1])}">${L(l[0])}</a></li>`).join('')}</ul>` : '')}
 ${sec(t('activities'), d.groups.length ? `<div class="grp">${d.groups.map((g) => `<div><h3>${L(g.title)}</h3><ul>${g.items.map((x) => `<li>${L(x)}</li>`).join('')}</ul></div>`).join('')}</div>` : '', 'pengisian')}
 ${sec(t('programme'), programmeList(d, lang) + (d.programmeNote ? `<p class="mut note">${L(d.programmeNote)}</p>` : ''), 'atur-cara')}
@@ -147,4 +162,4 @@ ${sec(t('posters'), d.posters.length ? shots(d.posters, 'po', 'poster') : '', 'p
 
 const message = (h, p) => `<section class="sec must"><div class="in"><h1>${esc(h)}</h1><p class="lead">${esc(p)}</p></div></section>`;
 
-module.exports = { layout, home, programmePage, archivePage, editionPage, message, stageOf, nowNext, dateRange, dayCount, clock, esc, pick, safeUrl };
+module.exports = { layout, home, programmePage, newsPage, archivePage, editionPage, message, stageOf, nowNext, dateRange, dayCount, clock, esc, pick, safeUrl };
