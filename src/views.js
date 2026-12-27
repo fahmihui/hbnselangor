@@ -140,7 +140,7 @@ function programmePage({ active, now, lang }) {
 function archivePage({ archived, lang }) {
   const en = lang === 'en';
   return `<section class="must sec"><div class="in"><h1>${en ? 'HBN Selangor archive' : 'Arkib HBN Selangor'}</h1><p class="lead">${en ? 'Every edition keeps its own address: dates, venue, activities, photos and videos.' : 'Setiap edisi kekal pada alamatnya sendiri: tarikh, lokasi, pengisian, gambar dan video.'}</p><div class="cards">${archived.map((e) => card(e, lang)).join('')}</div></div></section>
-<section class="sec"><div class="in"><h2>${en ? 'Have memories from earlier editions?' : 'Ada kenangan edisi lebih awal?'}</h2><p class="lead">${en ? 'We are collecting photos and programme books from before 2024. Contact MBS if you have any.' : 'Kami sedang mengumpul gambar dan buku program sebelum 2024. Hubungi MBS jika anda menyimpannya.'}</p></div></section>`;
+<section class="sec"><div class="in"><h2>${en ? 'Have memories from earlier editions?' : 'Ada kenangan edisi lebih awal?'}</h2><p class="lead">${en ? 'We are collecting photos and programme books from before 2022. Contact MBS if you have any.' : 'Kami sedang mengumpul gambar dan buku program sebelum 2022. Hubungi MBS jika anda menyimpannya.'}</p></div></section>`;
 }
 
 function editionPage({ edition, lang, news = [] }) {

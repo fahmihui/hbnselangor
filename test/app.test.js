@@ -26,7 +26,7 @@ const DETAILS = { start: '2027-05-15', end: '2027-05-16', venue: 'Stadium Contoh
 
 test('every archived edition works in both languages and its pictures exist', async (t) => {
   const s = await start(t);
-  for (const y of [2024, 2025, 2026]) {
+  for (const y of [2022, 2023, 2024, 2025, 2026]) {
     assert.match(await s.text(`/${y}`), new RegExp(`<html lang="ms">[^]*HBN Selangor ${y}[^]*Pengisian`));
     assert.match(await s.text(`/en/${y}`), /<html lang="en">[^]*Activities/);
     for (const p of [...EDITIONS[y].photos, ...EDITIONS[y].posters]) assert.ok(fs.existsSync(path.join(__dirname, '../public', p.src)), p.src);
@@ -40,7 +40,7 @@ test('old addresses forward to the 2025 archive', async (t) => {
     const r = await s.get(p); assert.equal(r.status, 301); assert.equal(r.headers.get('location'), to);
   }
   assert.equal((await s.get('/tiada')).status, 404);
-  assert.equal((await s.get('/2023')).status, 404);
+  assert.equal((await s.get('/2021')).status, 404);
   assert.equal((await s.get('/2027')).status, 302);
 });
 
@@ -183,8 +183,8 @@ test('news: listed by year in both languages, on its edition and the front page,
   const s = await start(t), NEWS = require('../src/news-seed');
   assert.equal(new Set(NEWS.map((n) => n[0])).size, NEWS.length);
   assert.equal(new Set(NEWS.map((n) => n[3])).size, NEWS.length);
-  for (const n of NEWS) { assert.match(n[1], /^202[456]-\d\d-\d\d$/); assert.match(n[3], /^https:\/\//); if (n[6]) assert.ok(fs.existsSync(path.join(__dirname, '../public/img', n[6])), n[6]); }
-  assert.match(await s.text('/berita'), /id="b2026"[^]*id="b2025"[^]*Baca di The Star[^]*id="b2024"/);
+  for (const n of NEWS) { assert.match(n[1], /^202[2-6]-\d\d-\d\d$/); assert.match(n[3], /^https:\/\//); if (n[6]) assert.ok(fs.existsSync(path.join(__dirname, '../public/img', n[6])), n[6]); }
+  assert.match(await s.text('/berita'), /id="b2026"[^]*id="b2025"[^]*Baca di The Star[^]*id="b2024"[^]*id="b2023"[^]*id="b2022"/);
   assert.match(await s.text('/en/berita'), /<h1>HBN Selangor news[^]*Read at Berita RTM/);
   assert.match(await s.text('/2025'), /id="berita"[^]*Semua berita 2025/);
   assert.match(await s.text('/'), /Semua berita/);
