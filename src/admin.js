@@ -1,6 +1,7 @@
 // Organiser screen (/urus), BM only. Every public text has a BM and an EN box.
 const { esc, pick, dateRange, clock, dayCount } = require('./views');
 const { AGES, SOURCES } = require('./akses');
+const { ETHNIC, GENDERS } = require('./profil');
 
 const page = (title, body, admin) => `<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} | Urus HBN Selangor</title>
 <link rel="icon" href="/img/hbn.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="/site.css"></head><body class="adm">
@@ -13,10 +14,10 @@ const area = (label, name, value) => `<label>${label}<textarea name="${name}" ro
 const loginPage = (n) => page('Log masuk', `<section class="sec nar"><h1>Log masuk penganjur</h1>${note(n)}<form method="post" action="/urus/masuk">${field('E-mel', 'email', '', 'type="email" required autocomplete="username"')}${field('Kata laluan', 'password', '', 'type="password" required autocomplete="current-password"')}<button class="btn">Log masuk</button></form></section>`);
 
 function akses(a, p) {
-  const open = Boolean(a.data.prereg), bars = (title, rows) => (rows.length ? `<div><h3>${title}</h3><ul class="rows">${rows.map(([k, n]) => `<li><span>${esc(k)}</span><b>${n}</b></li>`).join('')}</ul></div>` : '');
-  return `<section class="sec"><h2>Akses HBN: Pra-Daftar</h2><p>${open ? 'Borang <b>dibuka</b> di laman utama. Ia tutup sendiri selepas hari terakhir acara.' : 'Borang <b>ditutup</b>. Pengunjung belum boleh mendaftar.'}</p><p><b>${p.total}</b> pengunjung berdaftar, <b>${p.notify}</b> menerima notifikasi.</p>
-<div class="row"><form method="post" action="/urus/pra-daftar"><button class="btn${open ? ' o' : ''}" name="open" value="${open ? 0 : 1}">${open ? 'Tutup' : 'Buka'} Pra-Daftar</button></form>${p.total ? '<a class="btn n" href="/urus/pra-daftar.csv">Muat turun senarai (CSV)</a>' : ''}</div>${p.total ? '<p class="mut note">Senarai ini mengandungi e-mel dan nombor telefon. Jangan kongsi di luar urus setia.</p>' : ''}
-<div class="two">${bars('Umur', AGES.map(([k, t]) => [t[0], p.ages.find((x) => x.k === k)?.n]).filter((x) => x[1]))}${bars('Daerah', p.districts.map((x) => [x.k, x.n]))}</div><div>${bars('Tahu tentang HBN melalui', p.sources.map((x) => [SOURCES.find(([k]) => k === x.k)?.[1][0] || x.k, x.n]))}</div></section>`;
+  const open = Boolean(a.data.prereg), bars = (title, rows) => (rows.length ? `<div><h3>${title}</h3><ul class="rows">${rows.map(([k, n]) => `<li><span>${esc(k)}</span><b>${n}</b></li>`).join('')}</ul></div>` : ''), count = (title, list, rows) => bars(title, list.map(([k, t]) => [t[0], rows.find((x) => x.k === k)?.n]).filter((x) => x[1]));
+  return `<section class="sec"><h2>Akses HBN: Pra-Daftar</h2><p>${open ? 'Borang <b>dibuka</b> di laman utama. Ia tutup sendiri selepas hari terakhir acara.' : 'Borang <b>ditutup</b>. Pengunjung belum boleh mendaftar.'}</p><p><b>${p.total}</b> pengunjung berdaftar, <b>${p.notify}</b> menerima notifikasi, <b>${p.profiles}</b> profil lengkap.</p>
+<div class="row"><form method="post" action="/urus/pra-daftar"><button class="btn${open ? ' o' : ''}" name="open" value="${open ? 0 : 1}">${open ? 'Tutup' : 'Buka'} Pra-Daftar</button></form>${p.total ? '<a class="btn n" href="/urus/pra-daftar.csv">Muat turun senarai (CSV)</a>' : ''}</div>${p.total ? '<p class="mut note">Senarai ini mengandungi e-mel, nombor telefon dan maklumat profil. Jangan kongsi di luar urus setia.</p>' : ''}
+<div class="two">${count('Umur', AGES, p.ages)}${count('Jantina', GENDERS, p.genders)}${count('Etnik', ETHNIC, p.ethnics)}${bars('Daerah', p.districts.map((x) => [x.k, x.n]))}</div><div>${bars('Tahu tentang HBN melalui', p.sources.map((x) => [SOURCES.find(([k]) => k === x.k)?.[1][0] || x.k, x.n]))}</div></section>`;
 }
 
 function dashboard({ editions, announcements, admin, msg, passes }) {

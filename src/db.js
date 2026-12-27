@@ -6,6 +6,7 @@ const path = require('node:path');
 const { EDITIONS, BLANK, FIRST_ACTIVE } = require('./seed');
 const NEWS = require('./news-seed');
 const { seedAdmin } = require('./auth');
+const { loadKey } = require('./profil');
 
 const SCHEMA = `
 PRAGMA foreign_keys = ON;
@@ -66,7 +67,7 @@ CREATE TABLE IF NOT EXISTS passes (
   code       TEXT NOT NULL,
   token      TEXT NOT NULL UNIQUE,
   name       TEXT NOT NULL,
-  age        TEXT NOT NULL,
+  age        TEXT NOT NULL,              -- age group, '' until the profile is filled in
   district   TEXT NOT NULL,
   email      TEXT NOT NULL,
   phone      TEXT NOT NULL,
@@ -78,10 +79,18 @@ CREATE TABLE IF NOT EXISTS passes (
 );
 `;
 
+// Profile columns, added to databases made before 28 Dec 2026. id_enc holds the encrypted
+// identity number and date of birth; id_hash (keyed) stops one number registering twice.
+const PROFILE = { id_enc: 'TEXT', id_hash: 'TEXT', gender: 'TEXT', ethnic: 'TEXT', avatar: 'TEXT', profile_at: 'TEXT' };
+
 function openDb(file = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'hbn.db'), env = process.env) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec(SCHEMA);
+  const have = new Set(db.prepare('PRAGMA table_info(passes)').all().map((c) => c.name));
+  for (const [c, type] of Object.entries(PROFILE)) if (!have.has(c)) db.exec(`ALTER TABLE passes ADD COLUMN ${c} ${type}`);
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS one_id_a_year ON passes(year, id_hash)');
+  db.piiKey = loadKey(file);
   const put = db.prepare(`INSERT INTO editions (year, status, data) VALUES (?, 'archived', ?)
     ON CONFLICT(year) DO UPDATE SET data = excluded.data WHERE edited = 0`);
   for (const [year, data] of Object.entries(EDITIONS)) put.run(Number(year), JSON.stringify({ ...BLANK, ...data }));

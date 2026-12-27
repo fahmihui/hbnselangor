@@ -9,6 +9,7 @@ const auth = require('./auth');
 const V = require('./views');
 const A = require('./admin');
 const K = require('./akses');
+const P = require('./profil');
 const { UserError } = require('./errors');
 
 // Pages of the 2025 website, so shared links and search results still work.
@@ -44,7 +45,8 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     const a = activeEdition();
     res.set('Cache-Control', personal ? 'no-store' : 'public, max-age=30').send(V.layout({ lang, site, year: a.year, akses: preregOpen(a), noindex: personal, ...o }));
   };
-  const allowed = K.limiter();
+  const limit = K.limiter(), limitProfile = K.limiter();
+  const network = (req) => (req.get('x-forwarded-for') || req.ip || '').split(',')[0].trim();
   const sameOrigin = (req) => {
     let host = ''; try { host = new URL(req.get('origin')).host; } catch { /* no or opaque origin */ }
     return host === req.get('host') || req.get('sec-fetch-site') === 'same-origin';
@@ -73,16 +75,29 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
       if (!preregOpen(a) || b.website) return res.redirect(303, here('/akses')); // closed, or a robot filled the hidden box
       try {
         const p = K.parse(b, en);
-        if (!allowed((req.get('x-forwarded-for') || req.ip || '').split(',')[0].trim(), clock())) throw new UserError(en ? 'Too many registrations from this network. Please try again in an hour.' : 'Terlalu banyak pendaftaran daripada rangkaian ini. Sila cuba lagi selepas sejam.');
+        if (!limit(network(req), clock())) throw new UserError(en ? 'Too many registrations from this network. Please try again in an hour.' : 'Terlalu banyak pendaftaran daripada rangkaian ini. Sila cuba lagi selepas sejam.');
         const token = K.create(db, a.year, p, lang);
-        res.append('Set-Cookie', K.cookie([token, ...K.tokensOf(req)], prod)).redirect(303, here(`/akses/p/${token}`));
+        res.append('Set-Cookie', K.cookie([token, ...K.tokensOf(req)], prod)).redirect(303, here(`/akses/p/${token}/profil`));
       } catch (e) {
         if (!(e instanceof UserError)) throw e;
         res.status(400); form(req, res, { values: b, error: e.message });
       }
     });
     r.param('token', (req, res, next, k) => { req.pass = db.prepare('SELECT * FROM passes WHERE token = ?').get(k); next(req.pass ? undefined : 'route'); });
-    r.get('/akses/p/:token', (req, res) => show(lang, req, res, { personal: true, path: `/akses/p/${req.pass.token}`, title: en ? 'My passport' : 'Pasport saya', body: K.passPage({ lang, pass: req.pass, url: `${site}/akses/p/${req.pass.token}`, said: req.query.ok === '1' ? (en ? 'Saved.' : 'Disimpan.') : '' }) }));
+    r.get('/akses/p/:token', (req, res) => show(lang, req, res, { personal: true, path: `/akses/p/${req.pass.token}`, title: en ? 'My passport' : 'Pasport saya', body: K.passPage({ lang, pass: req.pass, url: `${site}/akses/p/${req.pass.token}`, key: db.piiKey, today: malaysiaNow(clock()).date, said: req.query.ok === '1' ? (en ? 'Saved.' : 'Disimpan.') : '' }) }));
+    const profile = (req, res, o = {}) => show(lang, req, res, { personal: true, path: `/akses/p/${req.pass.token}/profil`, title: en ? 'Update profile' : 'Kemaskini profil', body: P.page({ lang, pass: req.pass, key: db.piiKey, today: malaysiaNow(clock()).date, ...o }) });
+    r.get('/akses/p/:token/profil', (req, res) => profile(req, res));
+    r.post('/akses/p/:token/profil', body, (req, res) => {
+      if (!sameOrigin(req)) return res.status(403).send('Permintaan ditolak.');
+      try {
+        if (!limitProfile(network(req), clock())) throw new UserError(en ? 'Too many attempts from this network. Please try again in an hour.' : 'Terlalu banyak cubaan daripada rangkaian ini. Sila cuba lagi selepas sejam.');
+        P.save(db, req.pass, req.body || {}, { en, today: malaysiaNow(clock()).date });
+        res.redirect(303, here(`/akses/p/${req.pass.token}?ok=1`));
+      } catch (e) {
+        if (!(e instanceof UserError)) throw e;
+        res.status(400); profile(req, res, { values: req.body || {}, error: e.message });
+      }
+    });
     r.post('/akses/p/:token/notifikasi', body, (req, res) => {
       if (!sameOrigin(req)) return res.status(403).send('Permintaan ditolak.');
       db.prepare('UPDATE passes SET notify = ? WHERE id = ?').run(req.body?.on === '1' ? 1 : 0, req.pass.id);
@@ -130,7 +145,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
   const SAID = { simpan: 'Disimpan.', siar: 'Pengumuman disiarkan.', turun: 'Pengumuman diturunkan.', tutup: 'Edisi ditutup dan kini di arkib.', gambar: 'Gambar dikemas kini.', buka: 'Pra-Daftar dibuka.', henti: 'Pra-Daftar ditutup.', berita: 'Berita disimpan.', buang: 'Berita dibuang.' };
   const msg = (req) => (Object.hasOwn(SAID, req.query.ok || '') ? { text: SAID[req.query.ok] } : null);
   const dash = (req, res, m = msg(req)) => { const all = editions(); res.send(A.dashboard({ editions: all, announcements: announcements(all.find((e) => e.status === 'active').year), admin: req.admin, msg: m, passes: passCounts(all.find((e) => e.status === 'active').year) })); };
-  const passCounts = (y) => ({ ...db.prepare('SELECT COUNT(*) total, COALESCE(SUM(notify), 0) notify FROM passes WHERE year = ?').get(y), ages: db.prepare('SELECT age k, COUNT(*) n FROM passes WHERE year = ? GROUP BY age').all(y), districts: db.prepare('SELECT district k, COUNT(*) n FROM passes WHERE year = ? GROUP BY district ORDER BY n DESC').all(y), sources: db.prepare('SELECT source k, COUNT(*) n FROM passes WHERE year = ? GROUP BY source ORDER BY n DESC').all(y) });
+  const passCounts = (y) => ({ ...db.prepare('SELECT COUNT(*) total, COALESCE(SUM(notify), 0) notify FROM passes WHERE year = ?').get(y), profiles: db.prepare('SELECT COUNT(profile_at) n FROM passes WHERE year = ?').get(y).n, ages: db.prepare('SELECT age k, COUNT(*) n FROM passes WHERE year = ? GROUP BY age').all(y), genders: db.prepare('SELECT gender k, COUNT(*) n FROM passes WHERE year = ? GROUP BY gender').all(y), ethnics: db.prepare('SELECT ethnic k, COUNT(*) n FROM passes WHERE year = ? GROUP BY ethnic').all(y), districts: db.prepare('SELECT district k, COUNT(*) n FROM passes WHERE year = ? GROUP BY district ORDER BY n DESC').all(y), sources: db.prepare('SELECT source k, COUNT(*) n FROM passes WHERE year = ? GROUP BY source ORDER BY n DESC').all(y) });
   const str = (v, max) => String(v ?? '').trim().slice(0, max);
   const act = (fn, back) => (req, res) => {
     try { res.redirect(303, fn(req)); } catch (e) {
@@ -153,7 +168,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
   });
   u.get('/pra-daftar.csv', (req, res) => {
     const y = activeEdition().year;
-    res.attachment(`akses-hbn-${y}.csv`).type('text/csv').send(K.csv(db.prepare('SELECT * FROM passes WHERE year = ? ORDER BY id').all(y)));
+    res.attachment(`akses-hbn-${y}.csv`).type('text/csv').send(K.csv(db.prepare('SELECT * FROM passes WHERE year = ? ORDER BY id').all(y), db.piiKey, malaysiaNow(clock()).date));
   });
   u.post('/tutup', act((req) => {
     const a = row(db.prepare("SELECT * FROM editions WHERE status = 'active'").get());
