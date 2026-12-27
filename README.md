@@ -16,8 +16,9 @@ Laman Hari Belia Negara Peringkat Negeri Selangor: edisi aktif di laman utama, s
 - `/admin/stesen` aktiviti. Setiap aktiviti ialah stesen cop dengan pautan krew (`/krew/<kunci>`), tanpa akaun. Selepas pautan dibuka sekali di telefon krew, kamera telefon mengimbas kod QR pasport (`/s/<No. akses>`) dan krew menekan **Beri cop**. Orang lain yang mengimbas kod itu tidak nampak apa-apa maklumat pengunjung.
 - Maklumat pengunjung dipadam sendiri 120 hari selepas hari terakhir acara (`src/simpan.js`, semasa aplikasi bermula dan setiap 6 jam). Hanya jumlah disimpan. Salinan sandaran di Hostinger dan fail CSV yang dimuat turun tidak dipadam oleh laman ini.
 - Koordinator boleh memuat turun senarai pengunjung hanya jika Urus Setia membenarkannya di `/admin/akaun`.
-- `/admin/cabutan` cabutan bertuah (Urus Setia sahaja). Setiap profil lengkap dapat satu peluang; hadiah boleh menetapkan cop minimum. Pelayan memilih pemenang dengan `crypto.randomInt`, kemudian skrin besar memutar nama dan No. akses (CSS sahaja). Pemenang yang tiada boleh dicabut semula. Selepas 120 hari log cabutan kekal tanpa nama. `/admin/cabutan/cuba` untuk latihan.
-- Belum dibina: ganjaran dan penghantaran notifikasi.
+- `/admin/cabutan` cabutan bertuah (Urus Setia sahaja). Setiap profil lengkap dapat satu penyertaan, dan satu lagi bagi setiap ganjaran jenis penyertaan tambahan yang dicapai; hadiah boleh menetapkan cop minimum. Pelayan memilih pemenang dengan `crypto.randomInt`, kemudian skrin besar memutar nama dan No. akses (CSS sahaja). Pemenang yang tiada boleh dicabut semula. Selepas 120 hari log cabutan kekal tanpa nama. `/admin/cabutan/cuba` untuk latihan.
+- `/admin/ganjaran` ganjaran (Urus Setia sahaja) bagi bilangan cop: hadiah di kaunter dengan stok, penyertaan tambahan cabutan bertuah, atau e-sijil (`/akses/p/<token>/sijil`, disimpan sebagai PDF melalui Cetak). Pengunjung nampak laluan ganjaran dalam pasport dan menuntut di kaunter. Krew kaunter membuka satu pautan (`/krew/<kunci>`), mengimbas pasport dan menekan **Beri**; setiap ganjaran sekali bagi setiap orang.
+- Belum dibina: penghantaran notifikasi.
 
 ## Hostinger (Node.js web app)
 

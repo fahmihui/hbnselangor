@@ -122,6 +122,30 @@ CREATE TABLE IF NOT EXISTS draws (
   at       TEXT NOT NULL,
   status   TEXT NOT NULL CHECK (status IN ('baru','sah','batal'))
 );
+-- Rewards for collecting stamps. kind: gift = handed over at the counter; draw = one more lucky draw
+-- entry; sijil = certificate. The last two open by themselves. A claim outlives the visitor's details, so the stock count stays right.
+CREATE TABLE IF NOT EXISTS rewards (
+  id      INTEGER PRIMARY KEY,
+  year    INTEGER NOT NULL REFERENCES editions(year),
+  name_ms TEXT NOT NULL,
+  name_en TEXT NOT NULL DEFAULT '',
+  need    INTEGER NOT NULL,             -- stamps
+  kind    TEXT NOT NULL DEFAULT 'gift' CHECK (kind IN ('gift','draw','sijil')),
+  stock   INTEGER                       -- NULL = no limit
+);
+CREATE TABLE IF NOT EXISTS claims (
+  id        INTEGER PRIMARY KEY,
+  reward_id INTEGER NOT NULL REFERENCES rewards(id),
+  pass_id   INTEGER REFERENCES passes(id) ON DELETE SET NULL,
+  at        TEXT NOT NULL,
+  UNIQUE (reward_id, pass_id)
+);
+-- The rewards counter's crew link, one for each edition.
+CREATE TABLE IF NOT EXISTS counters (
+  year   INTEGER PRIMARY KEY REFERENCES editions(year),
+  key    TEXT NOT NULL UNIQUE,
+  "open" INTEGER NOT NULL DEFAULT 1
+);
 -- What is left of an edition once its visitors' details are deleted (simpan.js): counts only.
 CREATE TABLE IF NOT EXISTS visitor_totals (
   year       INTEGER PRIMARY KEY REFERENCES editions(year),

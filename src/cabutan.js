@@ -1,4 +1,4 @@
-// Lucky draw for Akses HBN. The server picks the winner first, at random with equal chances; the big
+// Lucky draw for Akses HBN. The server picks the winner first, at random by entries; the big
 // screen then rolls the names to that winner. The roll is CSS only, because the site runs no scripts.
 const crypto = require('node:crypto');
 const { esc, pick } = require('./views');
@@ -15,8 +15,13 @@ const get = (db, id) => db.prepare(`SELECT p.*, ${LEFT} won, (SELECT COUNT(*) FR
 const drawOf = (db, id) => db.prepare('SELECT d.*, p.year FROM draws d JOIN prizes p ON p.id = d.prize_id WHERE d.id = ?').get(Number(id) || 0);
 const results = (db, year) => db.prepare('SELECT d.*, p.name_ms prize, v.name, v.code, v.phone, v.district FROM draws d JOIN prizes p ON p.id = d.prize_id LEFT JOIN passes v ON v.id = d.pass_id WHERE p.year = ? ORDER BY d.id DESC').all(year);
 
-// One entry for each completed profile (one identity number each). Anyone already drawn is out.
-const pool = (db, year, min) => db.prepare('SELECT id, name FROM passes WHERE year = ? AND profile_at IS NOT NULL AND id NOT IN (SELECT pass_id FROM draws WHERE pass_id IS NOT NULL) AND (SELECT COUNT(*) FROM stamps WHERE pass_id = passes.id) >= ? ORDER BY id').all(year, min);
+// One entry for each completed profile (one identity number each), plus one for each reward of the
+// kind 'draw' reached with stamps (ganjaran.js). Anyone already drawn is out.
+const pool = (db, year, min) => db.prepare("SELECT id, name, 1 + (SELECT COUNT(*) FROM rewards r WHERE r.year = v.year AND kind = 'draw' AND need <= stamps) entries FROM (SELECT id, name, year, (SELECT COUNT(*) FROM stamps WHERE pass_id = passes.id) stamps FROM passes WHERE year = ? AND profile_at IS NOT NULL AND id NOT IN (SELECT pass_id FROM draws WHERE pass_id IS NOT NULL)) v WHERE stamps >= ? ORDER BY id").all(year, min);
+function choose(all) {
+  let n = crypto.randomInt(all.reduce((sum, v) => sum + v.entries, 0));
+  return all.find((v) => (n -= v.entries) < 0);
+}
 const waiting = (db, prize) => {
   db.prepare("UPDATE draws SET status = 'batal' WHERE prize_id = ? AND status = 'baru' AND pass_id IS NULL").run(prize.id); // deleted their registration
   return db.prepare("SELECT id FROM draws WHERE prize_id = ? AND status = 'baru'").get(prize.id)?.id;
@@ -40,7 +45,7 @@ function draw(db, prize, by, at) {
   if (prize.won >= prize.qty) throw new UserError('Semua pemenang hadiah ini sudah dicabut.');
   const all = pool(db, prize.year, prize.min_stamps);
   if (!all.length) throw new UserError('Tiada peserta yang layak untuk hadiah ini.');
-  return Number(db.prepare("INSERT INTO draws (prize_id, pass_id, pool, by, at, status) VALUES (?,?,?,?,?,'baru')").run(prize.id, all[crypto.randomInt(all.length)].id, all.length, by, at).lastInsertRowid);
+  return Number(db.prepare("INSERT INTO draws (prize_id, pass_id, pool, by, at, status) VALUES (?,?,?,?,?,'baru')").run(prize.id, choose(all).id, all.length, by, at).lastInsertRowid);
 }
 function decide(db, d, status) {
   if (!['sah', 'batal'].includes(status) || !d.pass_id) throw new UserError('Keputusan ini tidak boleh diubah.');
@@ -98,12 +103,12 @@ function resultPage(db, d, roll) {
 
 // ---- Organiser list: body only, admin.js adds the frame
 const field = (label, name, value, attr = '') => `<label>${label}<input name="${name}" value="${esc(value ?? '')}" ${attr}></label>`;
-const form = (p, action) => `<form method="post" action="${action}">${field('Nama hadiah (BM)', 'name_ms', p.name_ms, 'required maxlength="60" placeholder="Contoh: Basikal"')}${field('Nama hadiah (English, pilihan)', 'name_en', p.name_en, 'maxlength="60"')}<div class="two">${field('Bilangan pemenang', 'qty', p.qty ?? 1, 'type="number" min="1" max="500" required')}${field('Cop minimum untuk layak', 'min_stamps', p.min_stamps ?? 1, 'type="number" min="0" max="100" required')}</div><p class="mut hint">Letak 1 atau lebih supaya hanya pengunjung yang hadir dan mendapat cop layak. Letak 0 untuk semua yang berdaftar.</p><button class="btn n">${p.id ? 'Simpan' : 'Tambah hadiah'}</button></form>`;
+const form = (p, action) => `<form method="post" action="${action}">${field('Nama hadiah (BM)', 'name_ms', p.name_ms, 'required maxlength="60" placeholder="Contoh: Basikal"')}${field('Nama hadiah (English, pilihan)', 'name_en', p.name_en, 'maxlength="60"')}<div class="two">${field('Bilangan pemenang', 'qty', p.qty ?? 1, 'type="number" min="1" max="500" required')}${field('Cop minimum untuk layak', 'min_stamps', p.min_stamps ?? 1, 'type="number" min="0" max="100" required')}</div><p class="mut hint">Letak 1 atau lebih supaya hanya pengunjung yang hadir dan mendapat cop layak. Letak 0 untuk semua yang berdaftar. Untuk cabutan utama, letak jumlah semua stesen.</p><button class="btn n">${p.id ? 'Simpan' : 'Tambah hadiah'}</button></form>`;
 const when = (iso) => new Date(Date.parse(iso) + 8 * 3600e3).toLocaleString('ms-MY', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
 const STATUS = { baru: 'Belum disahkan', sah: 'Pemenang', batal: 'Tidak dikira' };
 function body(db, { year, active, note, values }) {
-  const prizes = list(db, year), rows = results(db, year);
-  return `<section class="sec"><a href="/admin"><b>Kembali</b></a><h1>Cabutan bertuah ${year}</h1>${note}<p class="lead">Setiap pengunjung yang lengkap profil dapat satu peluang yang sama. Sistem memilih secara rawak, kemudian nama berputar di skrin besar.</p>${active ? `<p><a class="btn n" href="/admin/cabutan/cuba">Cuba dengan nama contoh</a></p>
+  const prizes = list(db, year), rows = results(db, year), extra = db.prepare("SELECT need FROM rewards WHERE year = ? AND kind = 'draw' ORDER BY need").all(year).map((r) => r.need);
+  return `<section class="sec"><a href="/admin"><b>Kembali</b></a><h1>Cabutan bertuah ${year}</h1>${note}<p class="lead">Setiap pengunjung yang lengkap profil dapat satu penyertaan${extra.length ? `, dan satu lagi pada ${extra.join(' dan ')} cop` : ''}. Sistem memilih secara rawak, kemudian nama berputar di skrin besar.</p>${active ? `<p><a class="btn n" href="/admin/cabutan/cuba">Cuba dengan nama contoh</a></p>
 <p class="mut note">Buka skrin cabutan pada komputer yang disambung ke projektor, kemudian tekan F11 untuk skrin penuh. Jika nama tidak berputar, hidupkan kesan animasi dalam tetapan komputer itu.</p>` : ''}</section>
 <section class="sec"><h2>Hadiah</h2>${prizes.length ? prizes.map((p) => `<div class="box prz"><h3>${esc(p.name_ms)}</h3><p>${p.won} daripada ${p.qty} pemenang. ${p.min_stamps ? `Layak dengan ${p.min_stamps} cop atau lebih` : 'Semua yang lengkap profil layak'}${active ? `: ${pool(db, year, p.min_stamps).length.toLocaleString('en')} orang sekarang` : ''}.</p>${active ? `<div class="row">${p.won < p.qty ? `<a class="btn" href="/admin/cabutan/hadiah/${p.id}">Buka skrin cabutan</a>` : '<b>Selesai</b>'}</div><details><summary>Ubah hadiah</summary>${form(p, `/admin/cabutan/hadiah/${p.id}`)}${p.drawn ? '' : button(`/admin/cabutan/hadiah/${p.id}/padam`, 'Padam hadiah ini', 'lk2')}</details>` : ''}</div>`).join('') : '<p>Belum ada hadiah.</p>'}</section>
 ${active ? `<section class="sec"><h2>Tambah hadiah</h2>${form(values || {}, '/admin/cabutan')}</section>` : ''}
