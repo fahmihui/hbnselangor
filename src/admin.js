@@ -2,6 +2,7 @@
 const { esc, pick, dateRange, clock, dayCount } = require('./views');
 const { AGES, SOURCES } = require('./akses');
 const { ETHNIC, GENDERS } = require('./profil');
+const { MARKS, INKS } = require('./stesen');
 
 const full = (admin) => admin?.role === 'urusetia';
 const page = (title, body, admin) => `<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} | Urus HBN Selangor</title>
@@ -17,25 +18,31 @@ const loginPage = (n) => page('Log masuk', `<section class="sec nar"><h1>Log mas
 const num = (n) => Number(n).toLocaleString('en');
 const share = (n, of) => { const p = of ? (100 * n) / of : 0; return p && p < 1 ? '<1%' : `${Math.round(p)}%`; };
 // One bar per row, scaled to the longest. SVG because the page's security policy blocks inline styles.
-function bars(title, rows, of) {
+// Each chart has one colour of its own; a row may bring its own colour and icon (stations use their stamp's).
+function bars(title, rows, of, tone, color) {
   const top = Math.max(...rows.map((r) => r[1]), 1);
-  return rows.length ? `<div class="chart"><h3>${title}</h3><ul>${rows.map(([k, n]) => `<li><span>${esc(k)}</span><b>${num(n)}${of ? ` <span class="mut">${share(n, of)}</span>` : ''}</b><svg width="100%" height="10" aria-hidden="true"><rect width="100%" height="10" rx="4" fill="#ecebf4"/>${n ? `<rect width="${((100 * n) / top).toFixed(1)}%" height="10" rx="4" fill="#1c1a6b"/>` : ''}</svg></li>`).join('')}</ul></div>` : '';
+  return rows.length ? `<div class="chart ${tone}"><h3>${title}</h3><ul>${rows.map(([k, n, own, icon]) => `<li><span>${icon ? `<svg class="ic" viewBox="-5 -5 34 34" aria-hidden="true"><circle cx="12" cy="12" r="17" fill="${own}"/><path d="${icon}" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>` : ''}${esc(k)}</span><b>${num(n)}${of ? ` <span class="mut">${share(n, of)}</span>` : ''}</b><svg class="br" width="100%" height="14" aria-hidden="true"><rect width="100%" height="14" rx="4" fill="#fff"/>${n ? `<rect width="${((100 * n) / top).toFixed(1)}%" height="14" rx="4" fill="${own || color}"/>` : ''}</svg></li>`).join('')}</ul></div>` : '';
+}
+// Two groups share one bar, with a white gap between them.
+function split(title, [a, b], of, tone) {
+  const p = of ? (100 * a[1]) / of : 0;
+  return of ? `<div class="chart ${tone}"><h3>${title}</h3><svg class="br rd" width="100%" height="44" aria-hidden="true"><rect width="100%" height="44" fill="#cc7000"/><rect width="${p.toFixed(1)}%" height="44" fill="#3f3bb0"/><rect x="${p.toFixed(1)}%" width="3" height="44" fill="#fff"/></svg><ul class="spl">${[[...a, '#3f3bb0'], [...b, '#cc7000']].map(([k, n, c]) => `<li><svg width="16" height="16" aria-hidden="true"><rect width="16" height="16" rx="4" fill="${c}"/></svg><span>${k}</span><b>${num(n)} <span class="mut">${share(n, of)}</span></b></li>`).join('')}</ul></div>` : '';
 }
 const tiles = (rows) => `<dl class="kpi">${rows.map(([k, n, more]) => `<div><dt>${k}</dt><dd>${n}</dd>${more ? `<dd class="mut">${more}</dd>` : ''}</div>`).join('')}</dl>`;
 
 function akses(a, p, all) {
-  const open = Boolean(a.data.prereg), count = (title, list, rows) => bars(title, list.map(([k, t]) => [t[0], rows.find((x) => x.k === k)?.n]).filter((x) => x[1]), p.profiles);
+  const open = Boolean(a.data.prereg), of = (list, rows) => list.map(([k, t]) => [t[0], rows.find((x) => x.k === k)?.n || 0]), count = (title, list, rows, tone, color) => bars(title, of(list, rows).filter((x) => x[1]), p.profiles, tone, color);
   return `<section class="sec"><h2>Akses HBN: Pra-Daftar</h2><p>${open ? 'Borang <b>dibuka</b> di laman utama. Ia tutup sendiri selepas hari terakhir acara.' : 'Borang <b>ditutup</b>. Pengunjung belum boleh mendaftar.'}</p>${tiles([['Pengunjung berdaftar', num(p.total)], ['Profil lengkap', num(p.profiles), p.total ? share(p.profiles, p.total) : ''], ['Menerima notifikasi', num(p.notify), p.total ? share(p.notify, p.total) : '']])}
 ${all ? `<div class="row"><form method="post" action="/admin/pra-daftar"><button class="btn${open ? ' o' : ''}" name="open" value="${open ? 0 : 1}">${open ? 'Tutup' : 'Buka'} Pra-Daftar</button></form>${p.total ? '<a class="btn n" href="/admin/pra-daftar.csv">Muat turun senarai (CSV)</a>' : ''}</div>${p.total ? '<p class="mut note">Senarai ini mengandungi e-mel, nombor telefon dan maklumat profil. Jangan kongsi di luar urus setia.</p>' : ''}` : ''}
-<div class="charts">${count('Umur', AGES, p.ages)}${count('Jantina', GENDERS, p.genders)}${count('Etnik', ETHNIC, p.ethnics)}${bars('Daerah', p.districts.map((x) => [x.k, x.n]), p.total)}${bars('Tahu tentang HBN melalui', p.sources.map((x) => [SOURCES.find(([k]) => k === x.k)?.[1][0] || x.k, x.n]), p.total)}</div>${p.profiles ? '<p class="mut note">Umur, jantina dan etnik dikira daripada profil yang lengkap sahaja.</p>' : ''}</section>`;
+<div class="charts">${count('Umur', AGES, p.ages, 'to', '#cc7000')}${split('Jantina', of(GENDERS, p.genders), p.profiles, 'ty')}${count('Etnik', ETHNIC, p.ethnics, 'tg', '#0c6b52')}${bars('Daerah', p.districts.map((x) => [x.k, x.n]), p.total, 'tr', '#ea272e')}${bars('Tahu tentang HBN melalui', p.sources.map((x) => [SOURCES.find(([k]) => k === x.k)?.[1][0] || x.k, x.n]), p.total, 'tp', '#7a2a86')}</div>${p.profiles ? '<p class="mut note">Umur, jantina dan etnik dikira daripada profil yang lengkap sahaja.</p>' : ''}</section>`;
 }
 
 function dashboard({ editions, announcements, admin, msg, passes, stations }) {
   const a = editions.find((e) => e.status === 'active'), when = esc([dateRange(a.data, 'ms'), pick(a.data.venue, 'ms')].filter(Boolean).join(', ') || 'Tarikh dan lokasi belum ditetapkan.');
   const given = stations.reduce((n, s) => n + s.n, 0);
-  const st = `<section class="sec"><h2>Aktiviti dan stesen</h2>${tiles([['Aktiviti', num(stations.length)], ['Cop diberi', num(given)], ['Pengunjung ada cop', num(passes.stamped), passes.stamped ? `purata ${(given / passes.stamped).toFixed(1)} cop seorang` : '']])}<p><a class="btn n" href="/admin/stesen">Urus aktiviti dan stesen</a></p>${given ? `<div class="charts">${bars('Cop mengikut stesen', stations.map((s) => [s.name_ms, s.n]).sort((x, y) => y[1] - x[1]))}</div>` : ''}</section>`;
-  if (!full(admin)) return page('Koordinator', `<section class="sec"><h1>Edisi ${a.year}</h1><p class="lead">${when}</p>${note(msg)}</section>${st}${akses(a, passes, false)}`, admin);
-  return page('Urus', `<section class="sec"><h1>Edisi ${a.year}</h1><p class="lead">${when}</p>${note(msg)}<p><a class="btn n" href="/admin/${a.year}">Kemas kini edisi ${a.year}</a></p></section>
+  const st = `<section class="sec"><h2>Aktiviti dan stesen</h2>${tiles([['Aktiviti', num(stations.length)], ['Cop diberi', num(given)], ['Pengunjung ada cop', num(passes.stamped), passes.stamped ? `purata ${(given / passes.stamped).toFixed(1)} cop seorang` : '']])}<p><a class="btn n" href="/admin/stesen">Urus aktiviti dan stesen</a></p>${given ? `<div class="charts one">${bars('Cop mengikut stesen', stations.map((s) => [s.name_ms, s.n, INKS[s.ink][1], MARKS[s.mark][1]]).sort((x, y) => y[1] - x[1]), 0, 'tn')}</div>` : ''}</section>`;
+  if (!full(admin)) return page('Koordinator', `<section class="sec top"><h1>Edisi ${a.year}</h1><p class="lead">${when}</p>${note(msg)}</section>${st}${akses(a, passes, false)}`, admin);
+  return page('Urus', `<section class="sec top"><h1>Edisi ${a.year}</h1><p class="lead">${when}</p>${note(msg)}<p><a class="btn n" href="/admin/${a.year}">Kemas kini edisi ${a.year}</a></p></section>
 <section class="sec"><h2>Umumkan sekarang</h2><p class="mut">Muncul di bahagian atas laman utama serta-merta.</p><form method="post" action="/admin/pengumuman">${field('Mesej (BM)', 'ms', '', 'required maxlength="160"')}${field('Mesej (English, pilihan)', 'en', '', 'maxlength="160"')}<button class="btn">Siarkan</button></form>
 ${announcements.length ? `<ul class="rows">${announcements.map((x) => `<li><span>${esc(x.ms)}${x.en ? `<br><span class="mut">${esc(x.en)}</span>` : ''}</span><form method="post" action="/admin/pengumuman/${x.id}/padam"><button class="lk2">Turunkan</button></form></li>`).join('')}</ul>` : ''}</section>
 ${st}
