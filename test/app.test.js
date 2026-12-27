@@ -205,9 +205,9 @@ test('Akses HBN: the QR code waits for a complete profile', async (t) => {
   const guest = (await s.post('/en/akses', { ...VISITOR, name: 'Sam' })).headers.get('location');
   assert.equal((await s.post(guest, { avatar: 'layar', ethnic: 'intl', passport: 'ab 123456', dob: '2030-01-01', gender: 'L', agree: '1' })).status, 400);
   assert.equal((await s.post(guest, { avatar: 'layar', ethnic: 'intl', passport: 'ab 123456', dob: '1990-02-01', gender: 'L', agree: '1' })).status, 303);
-  assert.match(await s.text(guest.replace('/profil', '')), /•••• 3456[^]*36 years[^]*Male[^]*International/);
+  assert.match(await s.text(guest.replace('/profil', '')), /•••• 3456[^]*36 years[^]*Male[^]*Non-Malaysian/);
 
-  assert.match(await s.text('/urus'), /<b>2<\/b> profil lengkap[^]*Jantina[^]*Etnik[^]*International/);
+  assert.match(await s.text('/urus'), /<b>2<\/b> profil lengkap[^]*Jantina[^]*Etnik[^]*Bukan Warganegara/);
   const csv = await s.text('/urus/pra-daftar.csv');
   assert.match(csv, /"Aina","Lengkap","1234","21","Perempuan","Cina"/); assert.match(csv, /"Budi","Belum lengkap"/); assert.doesNotMatch(csv, /050817/);
 });

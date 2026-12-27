@@ -6,8 +6,8 @@ const V = require('./views');
 const { UserError } = require('./errors');
 const { esc } = V;
 
-// The person's list, in their order. "International" has no Malaysian IC, so that choice asks for a passport instead.
-const ETHNIC = [['melayu', ['Melayu', 'Malay']], ['cina', ['Cina', 'Chinese']], ['india', ['India', 'Indian']], ['bumi-sabah', ['Bumiputera Sabah', 'Bumiputera Sabah']], ['bumi-sarawak', ['Bumiputera Sarawak', 'Bumiputera Sarawak']], ['orang-asli', ['Orang Asli', 'Orang Asli']], ['lain', ['Lain-Lain', 'Others']], ['intl', ['International', 'International']]];
+// The person's list, in their order. "Bukan Warganegara" has no Malaysian IC, so that choice asks for a passport instead.
+const ETHNIC = [['melayu', ['Melayu', 'Malay']], ['cina', ['Cina', 'Chinese']], ['india', ['India', 'Indian']], ['bumi-sabah', ['Bumiputera Sabah', 'Bumiputera Sabah']], ['bumi-sarawak', ['Bumiputera Sarawak', 'Bumiputera Sarawak']], ['orang-asli', ['Orang Asli', 'Orang Asli']], ['lain', ['Lain-Lain', 'Others']], ['intl', ['Bukan Warganegara', 'Non-Malaysian']]];
 const GENDERS = [['L', ['Lelaki', 'Male']], ['P', ['Perempuan', 'Female']]];
 // Each key is a drawing in public/avatar; the text is what a screen reader says.
 const AVATARS = [['helang', ['Rambut pendek', 'Short hair']], ['kompas', ['Tudung merah', 'Red headscarf']], ['songkok', ['Songkok', 'Songkok']], ['mentari', ['Rambut panjang', 'Long hair']], ['penjelajah', ['Topi penjelajah', 'Explorer hat']], ['layar', ['Tudung biru dan cermin mata', 'Blue headscarf and glasses']], ['rentak', ['Fon kepala', 'Headphones']], ['rimba', ['Ikat kepala', 'Headband']], ['topi', ['Topi merah', 'Red cap']], ['bunga', ['Tudung kuning', 'Yellow headscarf']], ['ilmu', ['Rambut pendek dan cermin mata', 'Short hair and glasses']], ['ombak', ['Sanggul dan cermin mata', 'Hair bun and glasses']]];
