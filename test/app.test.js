@@ -121,7 +121,7 @@ test('a restart refreshes untouched editions and keeps edited ones', () => {
   db.close();
 });
 
-const VISITOR = { name: 'Aina <b>', source: 'tiktok', age: '18-24', district: 'Klang', email: 'Aina@Contoh.test', phone: '012-345 6789', agree: '1' };
+const VISITOR = { name: 'Aina <b>', source: 'tiktok', district: 'Klang', email: 'Aina@Contoh.test', phone: '012-345 6789', agree: '1' };
 test('Akses HBN: closed until the organiser opens it, then gives a passport', async (t) => {
   const s = await start(t);
   assert.match(await s.text('/akses'), /belum dibuka/);
@@ -133,11 +133,11 @@ test('Akses HBN: closed until the organiser opens it, then gives a passport', as
   assert.match(await s.text('/'), /href="\/akses">Pra-Daftar Akses HBN/);
   const r = await s.post('/en/akses', VISITOR);
   assert.equal(r.status, 303);
-  const to = r.headers.get('location'); assert.match(to, /^\/en\/akses\/p\/[\w-]{22}$/);
+  const to = r.headers.get('location'); assert.match(to, /^\/en\/akses\/p\/[\w-]{22}\/profil$/);
   assert.match(r.headers.get('set-cookie'), /^hbn_akses=[\w-]{22}; .*HttpOnly/);
-  const page = await s.get(to), html = await page.text();
+  const page = await s.get(to.replace('/profil', '')), html = await page.text();
   assert.equal(page.headers.get('cache-control'), 'no-store');
-  assert.match(html, /noindex/); assert.match(html, /<svg/); assert.match(html, /Aina &#60;b&#62;/);
+  assert.match(html, /noindex/); assert.match(html, /QR code locked/); assert.match(html, /Aina &#60;b&#62;/);
   assert.doesNotMatch(html, /contoh\.test"?>|60123456789|aina@/i); // contact details stay off the shareable page
   assert.deepEqual({ ...s.db.prepare('SELECT email, phone, notify, lang FROM passes').get() }, { email: 'aina@contoh.test', phone: '60123456789', notify: 1, lang: 'en' });
   assert.match(await (await fetch((await s.get('/')).url + 'akses', { headers: { cookie: r.headers.get('set-cookie').split(';')[0] } })).text(), /Pasport dalam telefon ini/);
@@ -145,7 +145,7 @@ test('Akses HBN: closed until the organiser opens it, then gives a passport', as
 
 test('Akses HBN: bad input, consent, other sites and robots are refused', async (t) => {
   const s = await start(t); await s.login(); await s.post('/urus/pra-daftar', { open: '1' });
-  for (const bad of [{ name: ' ' }, { source: 'x' }, { age: '99' }, { district: 'Johor' }, { email: 'aina' }, { phone: '12345' }, { phone: '+65 9123 4567' }, { agree: '' }]) {
+  for (const bad of [{ name: ' ' }, { source: 'x' }, { district: 'Johor' }, { email: 'aina' }, { phone: '12345' }, { phone: '+65 9123 4567' }, { agree: '' }]) {
     const r = await s.post('/akses', { ...VISITOR, ...bad });
     assert.equal(r.status, 400, JSON.stringify(bad)); assert.match(await r.text(), /role="alert"/);
   }
@@ -160,15 +160,66 @@ test('Akses HBN: visitor can stop notifications and delete; organiser gets the l
   const s = await start(t); 
   assert.doesNotMatch(await s.text('/urus/pra-daftar.csv'), /No\. akses/); // login first
   await s.login(); await s.post('/urus/pra-daftar', { open: '1' });
-  const a = (await s.post('/akses', { ...VISITOR, name: '=1+1' })).headers.get('location'), b = (await s.post('/akses', { ...VISITOR, name: 'Budi' })).headers.get('location');
+  const a = (await s.post('/akses', { ...VISITOR, name: '=1+1' })).headers.get('location').replace('/profil', ''), b = (await s.post('/akses', { ...VISITOR, name: 'Budi' })).headers.get('location').replace('/profil', '');
   assert.equal((await s.post(`${a}/notifikasi`, { on: '0' })).status, 303);
   assert.match(await s.text('/urus'), /<b>2<\/b> pengunjung berdaftar, <b>1<\/b> menerima[^]*Tahu tentang HBN melalui[^]*TikTok<\/span><b>2/);
   const csv = await s.text('/urus/pra-daftar.csv');
-  assert.match(csv, /"'=1\+1","18 hingga 24 tahun","Klang","aina@contoh\.test","60123456789","TikTok","Tidak"/);
+  assert.match(csv, /"'=1\+1","Belum lengkap","","","","","Klang","aina@contoh\.test","60123456789","TikTok","Tidak"/);
   assert.equal((await s.post(`${b}/padam`, {}, { origin: 'https://jahat.test' })).status, 403);
   assert.equal((await s.post(`${b}/padam`, {})).status, 303);
   assert.equal((await s.get(b)).status, 404);
   assert.equal(s.db.prepare('SELECT COUNT(*) n FROM passes').get().n, 1);
+});
+
+test('IC number gives the date of birth, age and gender', () => {
+  const { readIc, ageOn } = require('../src/profil'), day = '2026-12-28';
+  assert.deepEqual(readIc('050817-10-1233', day), { id: '050817101233', dob: '2005-08-17', gender: 'L' });
+  assert.equal(readIc('050817 10 1234', day).gender, 'P');
+  assert.equal(readIc('270101101234', day).dob, '1927-01-01'); // 2027 has not come yet
+  assert.equal(readIc('000229101234', day).dob, '2000-02-29');
+  for (const bad of ['', '05081710123', '051317101234', '050230101234', '010229101234', 'abcdefghijkl']) assert.equal(readIc(bad, day), null, bad);
+  assert.equal(ageOn('2005-08-17', '2026-08-16'), 20); assert.equal(ageOn('2005-08-17', '2026-08-17'), 21);
+});
+
+test('every avatar has a drawing', () => { for (const [k] of require('../src/profil').AVATARS) assert.ok(fs.existsSync(path.join(__dirname, '../public/avatar', `${k}.svg`)), k); });
+
+test('Akses HBN: the QR code waits for a complete profile', async (t) => {
+  const s = await start(t); await s.login(); await s.post('/urus/pra-daftar', { open: '1' });
+  const join = async (name) => (await s.post('/akses', { ...VISITOR, name })).headers.get('location');
+  const form = await join('Aina'), pass = form.replace('/profil', ''), ok = { avatar: 'songkok', ethnic: 'melayu', ic: '050817-10-1234', agree: '1' };
+  assert.match(await s.text(pass), /Kod QR dikunci/);
+  for (const bad of [{ ethnic: 'x' }, { avatar: '../x' }, { ic: '' }, { ic: '051317101234' }, { agree: '' }, { ethnic: 'intl' }]) {
+    const r = await s.post(form, { ...ok, ...bad }); assert.equal(r.status, 400, JSON.stringify(bad)); assert.match(await r.text(), /role="alert"/);
+  }
+  assert.equal((await s.post(form, ok, { origin: 'https://jahat.test' })).status, 403);
+  assert.equal((await s.post(form, ok)).status, 303);
+  const html = await s.text(pass);
+  assert.match(html, /avatar\/songkok\.svg/); assert.match(html, /<svg[^]*•••• 1234[^]*21 tahun[^]*Perempuan[^]*Melayu/);
+  assert.doesNotMatch(html + await s.text(form), /050817/);
+  assert.doesNotMatch(JSON.stringify(s.db.prepare('SELECT * FROM passes').all()), /050817|2005-08-17/); // encrypted at rest
+  assert.equal((await s.post(form, { ...ok, ethnic: 'cina', ic: '', agree: '1' })).status, 303); // number kept
+  assert.match(await s.text(pass), /•••• 1234[^]*Cina/);
+
+  const twin = await join('Budi');
+  assert.match(await (await s.post(twin, ok)).text(), /sudah didaftarkan/);
+  const guest = (await s.post('/en/akses', { ...VISITOR, name: 'Sam' })).headers.get('location');
+  assert.equal((await s.post(guest, { avatar: 'layar', ethnic: 'intl', passport: 'ab 123456', dob: '2030-01-01', gender: 'L', agree: '1' })).status, 400);
+  assert.equal((await s.post(guest, { avatar: 'layar', ethnic: 'intl', passport: 'ab 123456', dob: '1990-02-01', gender: 'L', agree: '1' })).status, 303);
+  assert.match(await s.text(guest.replace('/profil', '')), /•••• 3456[^]*36 years[^]*Male[^]*International/);
+
+  assert.match(await s.text('/urus'), /<b>2<\/b> profil lengkap[^]*Jantina[^]*Etnik[^]*International/);
+  const csv = await s.text('/urus/pra-daftar.csv');
+  assert.match(csv, /"Aina","Lengkap","1234","21","Perempuan","Cina"/); assert.match(csv, /"Budi","Belum lengkap"/); assert.doesNotMatch(csv, /050817/);
+});
+
+test('a database from before the profile step gains the new columns and keeps its key', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hbn-')), 'a.db');
+  let db = openDb(file, {});
+  db.exec('DROP INDEX one_id_a_year'); for (const c of ['id_enc', 'id_hash', 'gender', 'ethnic', 'avatar', 'profile_at']) db.exec(`ALTER TABLE passes DROP COLUMN ${c}`);
+  const key = db.piiKey; db.close(); db = openDb(file, {});
+  assert.deepEqual(db.piiKey, key);
+  assert.ok(db.prepare('PRAGMA table_info(passes)').all().some((c) => c.name === 'profile_at'));
+  db.close();
 });
 
 test('Akses HBN closes itself after the event', async (t) => {

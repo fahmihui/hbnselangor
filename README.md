@@ -9,7 +9,8 @@ Laman Hari Belia Negara Peringkat Negeri Selangor: edisi aktif di laman utama, s
 - `/berita` laporan media dan hebahan MBS mengikut tahun. Setiap berita ada ringkasan sendiri dan pautan ke laman asal. Berita 2024 hingga 2026 ada di `src/news-seed.js`; tambah, ubah atau buang di `/urus/berita`.
 - `/urus` skrin penganjur: butiran, atur cara, gambar, pengumuman, dan **Tutup edisi** (arkibkan tahun ini, buka tahun depan).
 - Kandungan 2024 hingga 2026 ada di `src/seed.js`. Edisi yang disunting di `/urus` tidak lagi ditimpa oleh fail itu.
-- `/akses` **Pra-Daftar Akses HBN**: nama penuh, umur, daerah, e-mel, telefon dan bagaimana pengunjung tahu tentang HBN, kemudian pasport digital dengan kod QR di `/akses/p/<token>`. Ditutup sehingga penganjur membukanya di `/urus`, dan tutup sendiri selepas hari terakhir acara.
+- `/akses` **Pra-Daftar Akses HBN**: nama penuh, daerah, e-mel, telefon dan bagaimana pengunjung tahu tentang HBN. Kemudian **Kemaskini profil** (`/akses/p/<token>/profil`): avatar (lukisan di `public/avatar`), etnik dan no. kad pengenalan; umur dan jantina dijana daripada nombor itu. Etnik International mengisi nombor pasport, tarikh lahir dan jantina. Kod QR pada pasport digital dikunci sehingga profil lengkap. Ditutup sehingga penganjur membukanya di `/urus`, dan tutup sendiri selepas hari terakhir acara.
+- No. kad pengenalan disimpan tersulit (AES-256-GCM). Kunci `pii.key` dibuat sendiri di sebelah `DB_FILE`; sandarkan kedua-dua fail bersama. Skrin dan CSV hanya menunjukkan 4 digit terakhir, dan satu nombor hanya boleh didaftarkan sekali bagi setiap edisi.
 - E-mel dan telefon dikumpul dengan persetujuan untuk notifikasi program HBN Selangor sahaja. Hanya hubungi baris "Notifikasi: Ya" dalam CSV. Laman ini belum menghantar notifikasi.
 - Belum dibina: imbasan kru, cop, ganjaran dan cabutan bertuah.
 
