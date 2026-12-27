@@ -49,7 +49,7 @@ function openSession(db, adminId) {
 const sidOf = (req) => (req.headers.cookie || '').split(';').map((c) => c.trim()).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
 const adminOf = (db, req) => {
   const sid = sidOf(req);
-  return sid ? db.prepare('SELECT a.id, a.name, a.email, a.role FROM sessions s JOIN admins a ON a.id = s.admin_id WHERE s.id = ? AND s.expires_at > ?').get(sid, new Date().toISOString()) : null;
+  return sid ? db.prepare('SELECT a.id, a.name, a.email, a.role, a.can_list FROM sessions s JOIN admins a ON a.id = s.admin_id WHERE s.id = ? AND s.expires_at > ?').get(sid, new Date().toISOString()) : null;
 };
 const logout = (db, req) => db.prepare('DELETE FROM sessions WHERE id = ?').run(sidOf(req) || '');
 const cookie = (sid, secure) => `${COOKIE}=${sid}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${sid ? SESSION_HOURS * 3600 : 0}${secure ? '; Secure' : ''}`;

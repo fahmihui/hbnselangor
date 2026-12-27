@@ -3,6 +3,7 @@ const { esc, pick, dateRange, clock, dayCount } = require('./views');
 const { AGES, SOURCES } = require('./akses');
 const { ETHNIC, GENDERS } = require('./profil');
 const { MARKS, INKS } = require('./stesen');
+const { KEEP_DAYS, lastDay } = require('./simpan');
 
 const full = (admin) => admin?.role === 'urusetia';
 const page = (title, body, admin) => `<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} | Urus HBN Selangor</title>
@@ -30,10 +31,13 @@ function split(title, [a, b], of, tone) {
 }
 const tiles = (rows) => `<dl class="kpi">${rows.map(([k, n, more]) => `<div><dt>${k}</dt><dd>${n}</dd>${more ? `<dd class="mut">${more}</dd>` : ''}</div>`).join('')}</dl>`;
 
-function akses(a, p, all) {
+const day = (iso) => dateRange({ start: iso }, 'ms');
+function akses(a, p, all, list = all) {
   const open = Boolean(a.data.prereg), of = (list, rows) => list.map(([k, t]) => [t[0], rows.find((x) => x.k === k)?.n || 0]), count = (title, list, rows, tone, color) => bars(title, of(list, rows).filter((x) => x[1]), p.profiles, tone, color);
-  return `<section class="sec"><h2>Akses HBN: Pra-Daftar</h2><p>${open ? 'Borang <b>dibuka</b> di laman utama. Ia tutup sendiri selepas hari terakhir acara.' : 'Borang <b>ditutup</b>. Pengunjung belum boleh mendaftar.'}</p>${tiles([['Pengunjung berdaftar', num(p.total)], ['Profil lengkap', num(p.profiles), p.total ? share(p.profiles, p.total) : ''], ['Menerima notifikasi', num(p.notify), p.total ? share(p.notify, p.total) : '']])}
-${all ? `<div class="row"><form method="post" action="/admin/pra-daftar"><button class="btn${open ? ' o' : ''}" name="open" value="${open ? 0 : 1}">${open ? 'Tutup' : 'Buka'} Pra-Daftar</button></form>${p.total ? '<a class="btn n" href="/admin/pra-daftar.csv">Muat turun senarai (CSV)</a>' : ''}</div>${p.total ? '<p class="mut note">Senarai ini mengandungi e-mel, nombor telefon dan maklumat profil. Jangan kongsi di luar urus setia.</p>' : ''}` : ''}
+  const last = lastDay(a.data), active = a.status === 'active';
+  return `<section class="sec"><h2>${active ? 'Akses HBN: Pra-Daftar' : `Pengunjung ${a.year}`}</h2><p>${!active ? '' : open ? 'Borang <b>dibuka</b> di laman utama. Ia tutup sendiri selepas hari terakhir acara.' : 'Borang <b>ditutup</b>. Pengunjung belum boleh mendaftar.'}</p>${tiles([['Pengunjung berdaftar', num(p.total)], ['Profil lengkap', num(p.profiles), p.total ? share(p.profiles, p.total) : ''], ['Menerima notifikasi', num(p.notify), p.total ? share(p.notify, p.total) : '']])}
+${list || all ? `<div class="row">${all && active ? `<form method="post" action="/admin/pra-daftar"><button class="btn${open ? ' o' : ''}" name="open" value="${open ? 0 : 1}">${open ? 'Tutup' : 'Buka'} Pra-Daftar</button></form>` : ''}${p.total && !p.deleted && list ? `<a class="btn n" href="/admin/pra-daftar.csv?tahun=${a.year}">Muat turun senarai (CSV)</a>` : ''}</div>${p.total && !p.deleted && list ? '<p class="mut note">Senarai ini mengandungi e-mel, nombor telefon dan maklumat profil. Jangan kongsi di luar MBS dan JBSN. Padam fail yang dimuat turun selepas tempoh simpanan tamat.</p>' : ''}` : ''}
+<p class="note">${p.deleted ? `Maklumat pengunjung sudah dipadam pada ${day(p.deleted)}. Hanya jumlah disimpan.` : last ? `Maklumat pengunjung disimpan hingga <b>${day(last)}</b> (${KEEP_DAYS} hari selepas acara), kemudian dipadam sendiri. Hanya jumlah kekal.` : `Maklumat pengunjung dipadam sendiri ${KEEP_DAYS} hari selepas acara.`}</p>
 <div class="charts">${count('Umur', AGES, p.ages, 'to', '#cc7000')}${split('Jantina', of(GENDERS, p.genders), p.profiles, 'ty')}${count('Etnik', ETHNIC, p.ethnics, 'tg', '#0c6b52')}${bars('Daerah', p.districts.map((x) => [x.k, x.n]), p.total, 'tr', '#ea272e')}${bars('Tahu tentang HBN melalui', p.sources.map((x) => [SOURCES.find(([k]) => k === x.k)?.[1][0] || x.k, x.n]), p.total, 'tp', '#7a2a86')}</div>${p.profiles ? '<p class="mut note">Umur, jantina dan etnik dikira daripada profil yang lengkap sahaja.</p>' : ''}</section>`;
 }
 
@@ -41,7 +45,7 @@ function dashboard({ editions, announcements, admin, msg, passes, stations }) {
   const a = editions.find((e) => e.status === 'active'), when = esc([dateRange(a.data, 'ms'), pick(a.data.venue, 'ms')].filter(Boolean).join(', ') || 'Tarikh dan lokasi belum ditetapkan.');
   const given = stations.reduce((n, s) => n + s.n, 0);
   const st = `<section class="sec"><h2>Aktiviti dan stesen</h2>${tiles([['Aktiviti', num(stations.length)], ['Cop diberi', num(given)], ['Pengunjung ada cop', num(passes.stamped), passes.stamped ? `purata ${(given / passes.stamped).toFixed(1)} cop seorang` : '']])}<p><a class="btn n" href="/admin/stesen">Urus aktiviti dan stesen</a></p>${given ? `<div class="charts one">${bars('Cop mengikut stesen', stations.map((s) => [s.name_ms, s.n, INKS[s.ink][1], MARKS[s.mark][1]]).sort((x, y) => y[1] - x[1]), 0, 'tn')}</div>` : ''}</section>`;
-  if (!full(admin)) return page('Koordinator', `<section class="sec top"><h1>Edisi ${a.year}</h1><p class="lead">${when}</p>${note(msg)}</section>${st}${akses(a, passes, false)}`, admin);
+  if (!full(admin)) return page('Koordinator', `<section class="sec top"><h1>Edisi ${a.year}</h1><p class="lead">${when}</p>${note(msg)}</section>${st}${akses(a, passes, false, Boolean(admin.can_list))}`, admin);
   return page('Urus', `<section class="sec top"><h1>Edisi ${a.year}</h1><p class="lead">${when}</p>${note(msg)}<p><a class="btn n" href="/admin/${a.year}">Kemas kini edisi ${a.year}</a></p></section>
 <section class="sec"><h2>Umumkan sekarang</h2><p class="mut">Muncul di bahagian atas laman utama serta-merta.</p><form method="post" action="/admin/pengumuman">${field('Mesej (BM)', 'ms', '', 'required maxlength="160"')}${field('Mesej (English, pilihan)', 'en', '', 'maxlength="160"')}<button class="btn">Siarkan</button></form>
 ${announcements.length ? `<ul class="rows">${announcements.map((x) => `<li><span>${esc(x.ms)}${x.en ? `<br><span class="mut">${esc(x.en)}</span>` : ''}</span><form method="post" action="/admin/pengumuman/${x.id}/padam"><button class="lk2">Turunkan</button></form></li>`).join('')}</ul>` : ''}</section>
@@ -60,12 +64,12 @@ function newsScreen({ news, admin, msg, values }) {
 <section class="sec"><h2>Berita yang disiarkan (${news.length})</h2>${news.map((n) => `<details><summary>${esc(n.date)}: ${esc(n.title_ms)}</summary>${form(n)}</details>`).join('')}</section>`, admin);
 }
 
-function editPage({ edition, admin, msg }) {
+function editPage({ edition, admin, msg, passes }) {
   const d = edition.data, y = edition.year, n = Math.max(dayCount(d), 2);
   const opts = (sel) => Array.from({ length: n }, (_, i) => `<option value="${i + 1}"${sel === i + 1 ? ' selected' : ''}>Hari ${i + 1}</option>`).join('');
   const item = (p, i) => `<form method="post" action="/admin/${y}/atur-cara" class="prog"><input type="hidden" name="i" value="${p ? i : ''}"><label>Hari<select name="day">${opts(p?.[0])}</select></label>${field('Masa', 'time', p?.[1] || '', 'type="time" required')}${field('Acara (BM)', 'ms', p ? pick(p[2], 'ms') : '', 'required maxlength="140"')}${field('Acara (English, pilihan)', 'en', p && Array.isArray(p[2]) ? p[2][1] : '', 'maxlength="140"')}${field('Tempat', 'place', p ? pick(p[3], 'ms') : '', 'maxlength="100"')}<div class="row"><button class="btn n">${p ? 'Simpan' : 'Tambah'}</button>${p ? '<button class="lk2" name="del" value="1" formnovalidate>Padam</button>' : ''}</div></form>`;
   return page(`Edisi ${y}`, `<section class="sec"><a href="/admin"><b>Kembali</b></a><h1>Edisi ${y}</h1>${note(msg)}<form method="post" action="/admin/${y}/butiran"><div class="two">${field('Tarikh mula', 'start', d.start, 'type="date"')}${field('Tarikh tamat', 'end', d.end, 'type="date"')}</div>${field('Lokasi', 'venue', pick(d.venue, 'ms'), 'maxlength="140"')}${field('Tema', 'theme', pick(d.theme, 'ms'), 'maxlength="100"')}${area('Pengenalan (BM)', 'intro_ms', pick(d.intro, 'ms'))}${area('Pengenalan (English)', 'intro_en', d.intro[1] || '')}${edition.status === 'active' ? field('Pautan pendaftaran (pilihan)', 'register', d.register || '', 'type="url" placeholder="https://"') : ''}<button class="btn">Simpan butiran</button></form></section>
-<section class="sec"><h2>Atur cara</h2>${d.programme.map((p, i) => `<details><summary>Hari ${p[0]}, ${clock(p[1], 'ms')}: ${esc(pick(p[2], 'ms'))}</summary>${item(p, i)}</details>`).join('')}<h3>Tambah acara</h3>${item()}</section>
+${edition.status === 'archived' && passes.total ? akses(edition, passes, true) : ''}<section class="sec"><h2>Atur cara</h2>${d.programme.map((p, i) => `<details><summary>Hari ${p[0]}, ${clock(p[1], 'ms')}: ${esc(pick(p[2], 'ms'))}</summary>${item(p, i)}</details>`).join('')}<h3>Tambah acara</h3>${item()}</section>
 <section class="sec"><h2>Gambar</h2><form method="post" action="/admin/${y}/gambar" enctype="multipart/form-data"><label>Pilih gambar (JPG, PNG atau WebP, 8 MB setiap satu, 20 sekali)<input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple required></label>${field('Kredit gambar', 'credit', 'Majlis Belia Negeri Selangor', 'required maxlength="80"')}<button class="btn">Muat naik</button></form>
 <ul class="gal ph">${d.photos.map((p, i) => `<li><img src="${esc(p.src)}" alt="Gambar ${i + 1}" loading="lazy"><form method="post" action="/admin/${y}/gambar/ubah" class="row"><input type="hidden" name="src" value="${esc(p.src)}">${i ? '<button class="lk2" name="act" value="cover">Jadikan muka depan</button>' : '<b>Muka depan</b>'}<button class="lk2" name="act" value="del">Buang</button></form></li>`).join('')}</ul></section>`, admin);
 }

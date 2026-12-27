@@ -348,3 +348,42 @@ test('organiser accounts from before roles stay Urus Setia', () => {
   db.close(); db = openDb(file, ENV);
   assert.equal(db.prepare('SELECT role FROM admins').get().role, 'urusetia'); db.close();
 });
+
+test('visitor details are deleted 120 days after the event and only totals stay', async (t) => {
+  const { purge } = require('../src/simpan'), s = await start(t); await s.login(); await s.post('/admin/pra-daftar', { open: '1' }); await s.post('/admin/2027/butiran', DETAILS);
+  const page = (await s.post('/admin/stesen', STATION)).headers.get('location').split('?')[0], link = (await s.text(page)).match(/\/krew\/[\w-]{22}/)[0], boss = s.as();
+  const form = (await s.post('/akses', VISITOR)).headers.get('location'); await s.post(form, PROFILE);
+  s.as(cookieOf(await s.post(link, {}))); await s.post('/krew/cop', { code: s.db.prepare('SELECT code FROM passes').get().code }); s.as(boss);
+  assert.match(await s.text('/admin'), /disimpan hingga <b>13 September 2027/);
+  assert.deepEqual(purge(s.db, '2027-09-13'), []); // the 120th day
+  s.state.now = at('2027-09-13T10:00:00'); await s.login(); await s.post('/admin/tutup', { confirm: '2027' });
+  assert.match(await s.text('/admin/pra-daftar.csv?tahun=2027'), /aina@contoh/); assert.match(await s.text('/admin/2027'), /pra-daftar\.csv\?tahun=2027/);
+  assert.deepEqual(purge(s.db, '2027-09-14'), [2027]); assert.deepEqual(purge(s.db, '2027-09-15'), []);
+  for (const q of ['passes', 'stamps']) assert.equal(s.db.prepare(`SELECT COUNT(*) n FROM ${q}`).get().n, 0);
+  assert.equal((await s.get(form.replace('/profil', ''))).status, 404);
+  const kept = JSON.stringify(s.db.prepare('SELECT * FROM visitor_totals').all()); assert.doesNotMatch(kept, /aina|60123|1233/i);
+  const html = await s.text('/admin/2027'); assert.match(html, /berdaftar<\/dt><dd>1<[^]*sudah dipadam pada 14 September 2027/); assert.doesNotMatch(html, /pra-daftar\.csv/);
+});
+
+test('a mistyped old date cannot set off the deletion', async (t) => {
+  const s = await start(t, '2027-12-01T10:00:00'); await s.login(); await s.post('/admin/pra-daftar', { open: '1' }); await s.post('/akses', VISITOR);
+  const r = await s.post('/admin/2027/butiran', { ...DETAILS, start: '2027-01-15', end: '2027-01-16' });
+  assert.equal(r.status, 400); assert.match(await r.text(), /akan dipadam/);
+});
+
+test('a Koordinator downloads the visitor list only when Urus Setia allows it', async (t) => {
+  const s = await start(t); await s.login(); await s.post('/admin/pra-daftar', { open: '1' }); await s.post('/akses', VISITOR);
+  const koor = cookieOf(await s.post(await koordinator(s, { list: '1' }), { password: 'panjang-cukup', again: 'panjang-cukup' })), boss = s.as(koor);
+  assert.match(await s.text('/admin'), /pra-daftar\.csv/); assert.match(await s.text('/admin/pra-daftar.csv'), /aina@contoh/);
+  assert.equal((await s.post('/admin/akaun/2/senarai', { list: '1' })).status, 403);
+  s.as(boss); await s.post('/admin/akaun/2/senarai', { list: '0' }); s.as(koor);
+  assert.equal((await s.get('/admin/pra-daftar.csv')).status, 403); assert.doesNotMatch(await s.text('/admin'), /pra-daftar\.csv/);
+});
+
+test('the consent wording names who gets the details, how long, the draw and the contact', async (t) => {
+  const s = await start(t); await s.login(); await s.post('/admin/pra-daftar', { open: '1' });
+  assert.match(await s.text('/akses'), /JBSN[^]*cabutan bertuah[^]*120 hari selepas acara[^]*Sekretariat MBS[^]*urusetia@beliaselangor\.com/);
+  assert.match(await s.text('/en/akses'), /JBSN[^]*lucky draw[^]*120 days after the event[^]*MBS Secretariat/);
+  const form = (await s.post('/akses', VISITOR)).headers.get('location');
+  assert.match(await s.text(form), /berkongsi dengan JBSN[^]*120 hari selepas acara/); assert.match(await s.text(`/en${form}`), /share them with JBSN[^]*120 days/);
+});
