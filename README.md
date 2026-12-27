@@ -3,7 +3,7 @@
 Laman Hari Belia Negara Peringkat Negeri Selangor: edisi aktif di laman utama, setiap edisi lepas kekal di arkib.
 
 - `/` edisi aktif. Berubah sendiri mengikut tarikh (sebelum, semasa, selepas acara, waktu Malaysia).
-- `/2026`, `/2025`, `/2024` arkib setiap edisi; `/arkib` semua edisi; `/atur-cara` atur cara edisi aktif.
+- `/2026` hingga `/2022` arkib setiap edisi; `/arkib` semua edisi; `/atur-cara` atur cara edisi aktif.
 - Bahasa Inggeris di alamat yang sama dengan awalan `/en`. Teks Inggeris yang kosong memaparkan BM.
 - Alamat laman 2025 yang lama (`/aktiviti`, `/semarak-hbn-daerah`, ...) dimajukan ke `/2025`.
 - `/berita` laporan media dan hebahan MBS mengikut tahun. Setiap berita ada ringkasan sendiri dan pautan ke laman asal. Berita 2024 hingga 2026 ada di `src/news-seed.js`; tambah, ubah atau buang di `/urus/berita`.

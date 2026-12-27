@@ -113,6 +113,55 @@ const EDITIONS = {
     galleryNote: ['Gambar hari acara 2024 belum dikumpulkan. Hubungi MBS jika anda menyimpannya.', 'Event photos from 2024 have not been collected yet. Contact MBS if you have any.'],
     links: [[['Video sorotan', 'Highlight video'], 'https://beliaselangor.com/arkib-video/sorotan-hari-belia-negara-peringkat-negeri-selangor-2024-ikbn-peretak-kuala-kubu-bharu/']],
   },
+  2023: {
+    start: '2023-06-11', end: '2023-06-11',
+    venue: ['Universiti Islam Antarabangsa Malaysia (UIAM), Gombak', 'International Islamic University Malaysia (IIUM), Gombak'],
+    theme: 'Ini Masa Kita',
+    intro: ['Sehari di kampus UIAM bersama tuan rumah Gombak, bermula dengan larian pagi dan perasmian di IIUM Cultural Centre.', 'One day on the IIUM campus hosted by Gombak, starting with a morning run and the opening at the IIUM Cultural Centre.'],
+    facts: [
+      [['Perasmian', 'Officiated by'], ['YAB Dato’ Seri Amirudin bin Shari, Menteri Besar Selangor', 'YAB Dato’ Seri Amirudin bin Shari, Menteri Besar of Selangor']],
+      [['Penyertaan', 'Participants'], ['2,000 orang (laporan aktiviti MBS 2023)', '2,000 (MBS activity report 2023)']],
+      [['Waktu', 'Hours'], ['7.30 pagi hingga 5.00 petang', '7.30 am to 5.00 pm']],
+    ],
+    groups: [
+      { title: ['Pentas utama dan pameran', 'Main stage and exhibition'], items: [['Majlis perasmian', 'Opening ceremony'], ['Anugerah Perdana Belia Negara Selangor 2022', 'Selangor National Youth Awards (APBN) 2022'], ['Cabutan bertuah', 'Lucky draw'], ['Pameran pencegahan jenayah PDRM', 'Police crime prevention exhibition']] },
+      { title: ['Sukan yang diumumkan', 'Sports announced'], items: [['Larian HBN Selangor', 'HBN Selangor run'], ['Aerobikthon', 'Aerobics marathon'], ['Sukan tradisional', 'Traditional games'], ['Cabaran penalti', 'Penalty challenge'], ['Pertandingan timbang bola', 'Ball juggling contest'], ['Papan selaju dan BMX', 'Skateboard and BMX'], 'Flying fox'] },
+      { title: ['Kerjaya dan ilmu yang diumumkan', 'Careers and learning announced'], items: [['Ekspo kerjaya', 'Career expo'], ['Ekspo kecantikan', 'Beauty expo'], ['Sidang Meja Bulat', 'Round table session'], ['Agropreneur Muda', 'Young agropreneurs'], ['Pameran agensi kerajaan', 'Government agency exhibitions']] },
+      { title: ['Hiburan dan komuniti yang diumumkan', 'Fun and community announced'], items: ['Anime cosplay', ['Pertandingan e-sukan', 'E-sports contest'], ['Kempen derma darah', 'Blood donation drive'], ['Food truck dan gerai jualan', 'Food trucks and stalls']] },
+    ],
+    programme: [
+      [1, '07:30', ['Larian HBN 2023', 'HBN 2023 run'], ['UIAM Gombak', 'IIUM Gombak']],
+      [1, '09:00', ['Majlis perasmian', 'Opening ceremony'], 'IIUM Cultural Centre (ICC)'],
+    ],
+    programmeNote: ['Atur cara penuh belum ditemui. Hanya slot yang waktunya disahkan disenaraikan.', 'The full programme has not been found yet. Only slots with confirmed times are listed.'],
+    photos: pics(2023, 8, jbsn),
+    posters: posters(2023, 1, jbsn),
+    links: [[['Hantaran perasmian oleh JBSN Selangor', 'Opening post by JBSN Selangor'], 'https://www.facebook.com/photo/?fbid=571307421843221']],
+  },
+  2022: {
+    start: '2022-08-12', end: '2022-08-13',
+    venue: 'Stadium Utama Kuala Selangor',
+    theme: 'Ini Masa Kita',
+    intro: ['Dua hari di stadium: sukan keluarga dan e-sukan pada waktu siang, kemudian konsert dan bunga api pada malam perasmian.', 'Two days at the stadium: family sports and e-sports by day, then a concert and fireworks on the opening night.'],
+    facts: [
+      [['Perasmian', 'Officiated by'], ['YB Senator Tengku Datuk Seri Utama Zafrul bin Tengku Abdul Aziz, Menteri Kewangan, pada 13 Ogos', 'YB Senator Tengku Datuk Seri Utama Zafrul bin Tengku Abdul Aziz, Minister of Finance, on 13 August']],
+      [['Waktu', 'Hours'], ['12 Ogos: 9.00 pagi hingga 6.00 petang. 13 Ogos: 7.30 pagi hingga 11.30 malam', '12 August: 9.00 am to 6.00 pm. 13 August: 7.30 am to 11.30 pm']],
+    ],
+    groups: [
+      { title: 'Fit & Active Family', items: [['Aerobikthon Challenge: 31 pasukan', 'Aerobikthon Challenge: 31 teams'], ['Pertandingan mewarna: lebih 200 kanak-kanak', 'Colouring contest: more than 200 children'], 'Jump Rope Challenge', ['Sepak raga bulatan', 'Sepak raga bulatan (circle game)'], ['Sukaneka tabika', 'Preschool fun games']] },
+      { title: ['E-sukan', 'E-sports'], items: ['MLBB', 'Racing Simulator Challenge', 'Headmaster VR Challenge', 'VR Luge Challenge'] },
+      { title: ['Pentas dan malam perasmian', 'Stage and opening night'], items: [['Konsert Gegar HBN Selangor 2022', 'Gegar HBN Selangor 2022 concert'], ['Pertunjukan bunga api', 'Fireworks'], ['Anugerah Perdana Belia Negara dan Pingat Bakti Belia', 'National Youth Awards (APBN) and Pingat Bakti Belia'], ['Cabutan bertuah', 'Lucky draw']] },
+      { title: ['Kerjaya', 'Careers'], items: ['Youth Career', ['Meet & Greet MDEC dan Farm Fresh', 'Meet & Greet with MDEC and Farm Fresh'], 'Meet & Greet Bos Susu'] },
+    ],
+    programme: [
+      [2, '09:00', 'Jump Rope Challenge', 'Stadium Utama'],
+      [2, '20:00', ['Majlis perasmian', 'Opening ceremony'], 'Stadium Utama'],
+    ],
+    programmeNote: ['Atur cara penuh belum ditemui. Hanya slot yang waktunya disahkan disenaraikan.', 'The full programme has not been found yet. Only slots with confirmed times are listed.'],
+    photos: pics(2022, 10, jbsn),
+    posters: posters(2022, 1, mbs),
+    links: [[['Hantaran hari acara oleh JBSN Selangor', 'Event day post by JBSN Selangor'], 'https://www.facebook.com/photo/?fbid=369545895352709']],
+  },
 };
 
 const BLANK = { start: '', end: '', venue: '', theme: '', intro: ['', ''], facts: [], groups: [], programme: [], districts: [], photos: [], posters: [], links: [] };

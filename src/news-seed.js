@@ -1,7 +1,9 @@
-// News about HBN Selangor, 2024 to 2026. Titles of media reports are the outlets' own
+// News about HBN Selangor, 2022 to 2026. Titles of media reports are the outlets' own
 // headlines; every summary is written for this site. Text is [BM, EN].
 // [key, date, source, url, title, summary, picture in /img]
 const mbs = 'Majlis Belia Negeri Selangor', at = (p) => `https://beliaselangor.com/berita/${p}/`;
+
+const jbsnFb = 'JBSN Selangor (Facebook)', mbsFb = 'Majlis Belia Selangor (Facebook)', fb = (id) => `https://www.facebook.com/photo/?fbid=${id}`;
 
 module.exports = [
   ['2026-media-selangor', '2026-06-13', 'Media Selangor', 'https://x.com/Media_Selangor/status/2065822491269091483',
@@ -101,4 +103,52 @@ module.exports = [
   ['2024-utv', '2024-03-30', 'UTV Media Malaysia', 'https://utvmediamalaysia.com/majlis-berbuka-puasa-bersama-majlis-belia-negeri-selangor-dalam-meningkatkan-pembangunan-belia/',
     'Majlis Berbuka Puasa Bersama Majlis Belia Negeri Selangor dalam meningkatkan pembangunan belia',
     ['Laporan ini turut mengumumkan Hulu Selangor sebagai tuan rumah HBN Selangor 2024.', 'The report also announced Hulu Selangor as host of HBN Selangor 2024.']],
+  ['2023-perasmian', '2023-06-11', jbsnFb, fb('571307421843221'),
+    ['Menteri Besar rasmikan HBN Selangor 2023 di UIAM Gombak', 'Menteri Besar opens HBN Selangor 2023 at IIUM Gombak'],
+    ['YAB Dato’ Seri Amirudin bin Shari merasmikan sambutan di IIUM Cultural Centre, dengan kehadiran Timbalan Menteri Belia dan Sukan YB Adam Adli. Anugerah Perdana Belia Negara peringkat negeri turut disampaikan.', 'YAB Dato’ Seri Amirudin bin Shari opened the celebration at the IIUM Cultural Centre, joined by Deputy Youth and Sports Minister YB Adam Adli. The state National Youth Awards were also presented.'], '2023-4.jpg'],
+  ['2023-polis', '2023-06-11', jbsnFb, fb('644568824379540'),
+    ['Polis Gombak bawa pameran cegah jenayah ke HBN Selangor', 'Gombak police bring a crime prevention exhibition to HBN Selangor'],
+    ['Pengunjung melihat kereta peronda dan motosikal polis, serta mendapat penerangan tentang scam dan jenayah siber.', 'Visitors saw patrol cars and police motorcycles, and learned about scams and cybercrime.']],
+  ['2023-aktiviti', '2023-06-08', jbsnFb, fb('568957462078217'),
+    ['Larian, cosplay dan ekspo kerjaya menanti di UIAM', 'A run, cosplay and a career expo await at IIUM'],
+    ['JBSN Selangor menyenaraikan pengisian sehari pada 11 Jun, termasuk sukan tradisional, derma darah, food truck dan cabutan bertuah.', 'JBSN Selangor listed the one-day line-up for 11 June, including traditional games, blood donation, food trucks and a lucky draw.'], '2023-p1.jpg'],
+  ['2023-cabutan', '2023-06-07', mbsFb, fb('622420723254470'),
+    ['Motosikal dan tiket percutian dalam cabutan bertuah HBN 2023', 'Motorcycle and holiday tickets in the HBN 2023 lucky draw'],
+    ['MBS mengajak belia ke UIAM Gombak dengan hadiah Honda Wave Alpha serta tiket penerbangan ke Langkawi dan Medan.', 'MBS invited youths to IIUM Gombak with prizes of a Honda Wave Alpha and flight tickets to Langkawi and Medan.']],
+  ['2023-selangorfm', '2023-06-05', jbsnFb, fb('566850358955594'),
+    ['Bicara khas HBN Selangor 2023 di SELANGORfm', 'HBN Selangor 2023 special talk on SELANGORfm'],
+    ['Slot radio khas di SELANGORfm 100.9 memperkenalkan sambutan peringkat negeri kepada pendengar.', 'A special radio slot on SELANGORfm 100.9 introduced the state celebration to listeners.']],
+  ['2023-tarikh', '2023-05-29', mbsFb, fb('617017213794821'),
+    ['HBN Selangor 2023 ke UIAM Gombak pada 11 Jun', 'HBN Selangor 2023 heads to IIUM Gombak on 11 June'],
+    ['MBS mengumumkan tarikh dan lokasi sambutan peringkat negeri.', 'MBS announced the date and venue of the state celebration.']],
+  ['2022-kuala-langat', '2022-09-27', mbsFb, fb('6000380656656171'),
+    ['Kuala Langat raikan HBN peringkat daerah dengan tayangan filem', 'Kuala Langat marks district HBN with a film screening'],
+    ['Majlis Belia Daerah Kuala Langat menganjurkan pelbagai aktiviti dan tayangan percuma, turut dihadiri Presiden MBS.', 'The Kuala Langat district youth council held activities and a free screening, attended by the MBS president.']],
+  ['2022-sepak-raga', '2022-08-18', jbsnFb, fb('372833365023962'),
+    ['Sepak raga bulatan dihidupkan semula di HBN Selangor 2022', 'Sepak raga bulatan returns at HBN Selangor 2022'],
+    ['Permainan tradisional Melayu ini dimainkan di trek Stadium Utama Kuala Selangor sebagai sebahagian segmen Fit & Active Family.', 'The traditional Malay game was played on the track at Stadium Utama Kuala Selangor as part of the Fit & Active Family segment.'], '2022-5.jpg'],
+  ['2022-aerobikthon', '2022-08-17', jbsnFb, fb('371900691783896'),
+    ['31 pasukan sertai Aerobikthon Challenge', '31 teams join the Aerobikthon Challenge'],
+    ['Selangor Angles muncul johan, diikuti Semampai Regas dan G.I.S.', 'Selangor Angles won, followed by Semampai Regas and G.I.S.'], '2022-4.jpg'],
+  ['2022-mewarna', '2022-08-17', jbsnFb, fb('372030195104279'),
+    ['Lebih 200 kanak-kanak sertai pertandingan mewarna', 'More than 200 children join the colouring contest'],
+    ['Peserta datang dari tabika KEMAS, tabika Perpaduan dan pusat pemulihan dalam komuniti di Kuala Selangor.', 'Entrants came from KEMAS and Perpaduan preschools and community rehabilitation centres in Kuala Selangor.']],
+  ['2022-hari-acara', '2022-08-13', jbsnFb, fb('369545895352709'),
+    ['Menteri Kewangan di HBN Selangor 2022', 'Finance Minister at HBN Selangor 2022'],
+    ['YB Senator Tengku Datuk Seri Utama Zafrul melawat tapak acara dan menyampaikan hadiah e-sukan di Stadium Utama Kuala Selangor sebelum majlis perasmian pada sebelah malam.', 'YB Senator Tengku Datuk Seri Utama Zafrul toured the site and gave out e-sports prizes at Stadium Utama Kuala Selangor before the opening that night.'], '2022-3.jpg'],
+  ['2022-esukan', '2022-08-13', mbsFb, fb('5872097866151118'),
+    ['E-sukan HBN 2022 tawar hadiah terkumpul RM5,000', 'HBN 2022 e-sports offers RM5,000 in prizes'],
+    ['Kejohanan MLBB diadakan dalam khemah berhawa dingin, bersama cabaran simulator lumba dan realiti maya.', 'The MLBB tournament took place in an air-conditioned tent, with racing simulator and virtual reality challenges.'], '2022-8.jpg'],
+  ['2022-pengisian', '2022-08-09', jbsnFb, fb('366846122289353'),
+    ['Konsert dan bunga api di malam perasmian HBN Selangor 2022', 'Concert and fireworks on HBN Selangor 2022 opening night'],
+    ['JBSN Selangor mengumumkan pengisian 12 dan 13 Ogos, termasuk Youth Career, cabaran e-sukan dan cabutan bertuah.', 'JBSN Selangor announced the line-up for 12 and 13 August, including Youth Career, e-sports challenges and a lucky draw.']],
+  ['2022-tarikh', '2022-08-05', mbsFb, fb('5849709555056616'),
+    ['HBN Selangor 2022 di Stadium Utama Kuala Selangor', 'HBN Selangor 2022 at Stadium Utama Kuala Selangor'],
+    ['MBS mengumumkan sambutan dua hari pada 12 dan 13 Ogos dengan tema "Ini Masa Kita".', 'MBS announced the two-day celebration on 12 and 13 August under the theme "Ini Masa Kita".'], '2022-p1.jpg'],
+  ['2022-fit-malaysia', '2022-05-29', jbsnFb, fb('319090200398279'),
+    ['Fit Malaysia Selangor sempena HBN di Shah Alam', 'Fit Malaysia Selangor for HBN in Shah Alam'],
+    ['Larian 10 km dan 5 km bersama Kelab Jom Run di Taman Botani Negara, dilepaskan oleh YB Senator Wan Ahmad Fayhsal.', 'A 10 km and 5 km run with Kelab Jom Run at Taman Botani Negara, flagged off by YB Senator Wan Ahmad Fayhsal.']],
+  ['2022-penilaian', '2022-03-24', mbsFb, fb('276215974685702'),
+    ['Calon Anugerah Perdana Belia Negara Selangor 2022 dinilai', 'Selangor 2022 National Youth Award nominees assessed'],
+    ['Sesi penilaian dua hari pada 23 dan 24 Mac melibatkan 12 calon lelaki dan 13 calon wanita, selain kategori pertubuhan.', 'The two-day assessment on 23 and 24 March covered 12 men and 13 women, plus the organisation category.']],
 ];
