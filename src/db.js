@@ -39,6 +39,24 @@ CREATE TABLE IF NOT EXISTS announcements (
   en         TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Akses HBN pre-registration. token opens the visitor's passport page; code is the
+-- short number printed on it. email and phone are for programme notifications only.
+CREATE TABLE IF NOT EXISTS passes (
+  id         INTEGER PRIMARY KEY,
+  year       INTEGER NOT NULL REFERENCES editions(year),
+  code       TEXT NOT NULL,
+  token      TEXT NOT NULL UNIQUE,
+  nick       TEXT NOT NULL,
+  age        TEXT NOT NULL,
+  district   TEXT NOT NULL,
+  email      TEXT NOT NULL,
+  phone      TEXT NOT NULL,
+  notify     INTEGER NOT NULL DEFAULT 1,
+  lang       TEXT NOT NULL DEFAULT 'ms',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (year, code)
+);
 `;
 
 function openDb(file = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'hbn.db'), env = process.env) {

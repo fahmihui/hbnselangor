@@ -25,14 +25,14 @@ function clock(hhmm, lang) {
 }
 
 const T = {
-  home: ['Utama', 'Home'], programme: ['Atur cara', 'Programme'], archive: ['Arkib', 'Archive'], menu: ['Menu utama', 'Main menu'],
+  home: ['Utama', 'Home'], akses: ['Akses HBN', 'Akses HBN'], programme: ['Atur cara', 'Programme'], archive: ['Arkib', 'Archive'], menu: ['Menu utama', 'Main menu'],
   state: ['Hari Belia Negara Peringkat Negeri Selangor', 'National Youth Day, Selangor State Level'],
   source: ['Maklumat edisi lepas diambil daripada hebahan rasmi MBS dan JBSN Selangor.', 'Past edition details come from official MBS and JBSN Selangor announcements.'],
   past: ['Edisi terdahulu', 'Past editions'], all: ['Semua edisi', 'All editions'], full: ['Buka arkib', 'Open the archive'],
   date: ['Tarikh', 'Date'], venue: ['Lokasi', 'Venue'], theme: ['Tema', 'Theme'], hours: ['Waktu', 'Hours'],
   gallery: ['Galeri', 'Gallery'], posters: ['Poster', 'Posters'], maps: ['Pelan lantai', 'Floor plans'], activities: ['Pengisian', 'Activities'], districts: ['Semarak HBN di daerah', 'Semarak HBN in the districts'],
   links: ['Album dan video', 'Albums and videos'], photosBy: ['Gambar:', 'Photos:'], soon: ['Akan diumumkan', 'To be announced'],
-  register: ['Daftar sekarang', 'Register now'], see: ['Lihat atur cara', 'See the programme'], skip: ['Terus ke kandungan', 'Skip to content'],
+  register: ['Daftar sekarang', 'Register now'], prereg: ['Pra-Daftar Akses HBN', 'Pre-register: Akses HBN'], see: ['Lihat atur cara', 'See the programme'], skip: ['Terus ke kandungan', 'Skip to content'],
   empty: ['Atur cara akan disiarkan di sini.', 'The programme will be posted here.'],
 };
 
@@ -42,15 +42,15 @@ function helpers(lang) {
   return { t, L, u, img };
 }
 
-function layout({ lang, path, title, desc, body, year, site, image }) {
+function layout({ lang, path, title, desc, body, year, site, image, akses, noindex }) {
   const { t, u } = helpers(lang), full = title ? `${title} | HBN Selangor` : `HBN Selangor ${year}`;
-  const nav = [['/', 'home'], ['/atur-cara', 'programme'], ['/arkib', 'archive']];
-  const here = (p) => p === path || (p === '/arkib' && /^\/\d{4}$/.test(path));
+  const nav = [['/', 'home'], ['/atur-cara', 'programme'], ...(akses ? [['/akses', 'akses']] : []), ['/arkib', 'archive']];
+  const here = (p) => p === path || (p === '/arkib' && /^\/\d{4}$/.test(path)) || (p === '/akses' && path.startsWith('/akses/'));
   const other = helpers(lang === 'en' ? 'ms' : 'en').u(path);
   return `<!DOCTYPE html>
 <html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(full)}</title><meta name="description" content="${esc(desc || t('state'))}">
-<link rel="canonical" href="${esc(site + u(path))}"><link rel="alternate" hreflang="ms" href="${esc(site + path)}"><link rel="alternate" hreflang="en" href="${esc(site + helpers('en').u(path))}">
+${noindex ? '<meta name="robots" content="noindex">' : ''}<link rel="canonical" href="${esc(site + u(path))}"><link rel="alternate" hreflang="ms" href="${esc(site + path)}"><link rel="alternate" hreflang="en" href="${esc(site + helpers('en').u(path))}">
 <meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc || t('state'))}"><meta property="og:image" content="${esc(site + (image || '/img/hero.jpg'))}"><meta name="theme-color" content="#f7b32b">
 <link rel="icon" href="/img/hbn.png"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="/site.css"></head><body>
@@ -90,15 +90,15 @@ function stageOf(d, now) {
   return now.date <= (d.end || d.start) ? 'live' : 'after';
 }
 
-function home({ active, archived, announcements, now, lang }) {
+function home({ active, archived, announcements, now, lang, prereg }) {
   const { t, L, u } = helpers(lang), d = active.data, stage = stageOf(d, now), en = lang === 'en', last = archived[0];
   const btn = (href, text, o) => `<a class="btn${o ? ' o' : ''}" href="${esc(href)}">${text}</a>`;
   const reg = safeUrl(d.register), where = [dateRange(d, lang), pick(d.venue, lang)].filter(Boolean).join(', ');
   const H = {
     before: [en ? `HBN Selangor returns in ${active.year}` : `HBN Selangor kembali ${active.year}`,
       where || (en ? 'Date and venue will be announced here first.' : 'Tarikh dan lokasi akan diumumkan di sini dahulu.'),
-      (reg ? btn(reg, t('register')) : '') + (d.programme.length ? btn(u('/atur-cara'), t('see'), reg) : last ? btn(u(`/${last.year}`), en ? `See the ${last.year} edition` : `Lihat edisi ${last.year}`, reg) : '')],
-    live: [en ? 'We’re on right now!' : 'Kita sedang berlangsung!', where, btn(u('/atur-cara'), t('see')) + (reg ? btn(reg, t('register'), true) : '')],
+      (prereg ? btn(u('/akses'), t('prereg')) : '') + (reg ? btn(reg, t('register'), prereg) : '') + (d.programme.length ? btn(u('/atur-cara'), t('see'), reg || prereg) : last ? btn(u(`/${last.year}`), en ? `See the ${last.year} edition` : `Lihat edisi ${last.year}`, reg || prereg) : '')],
+    live: [en ? 'We’re on right now!' : 'Kita sedang berlangsung!', where, btn(u('/atur-cara'), t('see')) + (prereg ? btn(u('/akses'), en ? 'Get Akses HBN' : 'Dapatkan Akses HBN', true) : '') + (reg ? btn(reg, t('register'), true) : '')],
     after: [en ? 'Thank you, Selangor youth!' : 'Terima kasih, Belia Selangor!', en ? 'Photos from this edition will stay in the archive.' : 'Gambar edisi ini akan kekal di arkib.', btn(u(`/${active.year}`), en ? `HBN Selangor ${active.year}` : `HBN Selangor ${active.year}`) + btn(u('/arkib'), t('full'), true)],
   }[stage];
   const { current, next } = nowNext(d, now), items = [...(current ? [current] : []), ...next];

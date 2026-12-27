@@ -120,3 +120,61 @@ test('a restart refreshes untouched editions and keeps edited ones', () => {
   assert.equal(venue(2024), EDITIONS[2024].venue); assert.equal(venue(2025), 'disunting');
   db.close();
 });
+
+const VISITOR = { nick: 'Aina <b>', age: '18-24', district: 'Klang', email: 'Aina@Contoh.test', phone: '012-345 6789', agree: '1' };
+test('Akses HBN: closed until the organiser opens it, then gives a passport', async (t) => {
+  const s = await start(t);
+  assert.match(await s.text('/akses'), /belum dibuka/);
+  assert.equal((await s.post('/akses', VISITOR)).headers.get('location'), '/akses');
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM passes').get().n, 0);
+  assert.doesNotMatch(await s.text('/'), /Pra-Daftar/);
+  await s.login();
+  assert.equal((await s.post('/urus/pra-daftar', { open: '1' })).status, 303);
+  assert.match(await s.text('/'), /href="\/akses">Pra-Daftar Akses HBN/);
+  const r = await s.post('/en/akses', VISITOR);
+  assert.equal(r.status, 303);
+  const to = r.headers.get('location'); assert.match(to, /^\/en\/akses\/p\/[\w-]{22}$/);
+  assert.match(r.headers.get('set-cookie'), /^hbn_akses=[\w-]{22}; .*HttpOnly/);
+  const page = await s.get(to), html = await page.text();
+  assert.equal(page.headers.get('cache-control'), 'no-store');
+  assert.match(html, /noindex/); assert.match(html, /<svg/); assert.match(html, /Aina &#60;b&#62;/);
+  assert.doesNotMatch(html, /contoh\.test"?>|60123456789|aina@/i); // contact details stay off the shareable page
+  assert.deepEqual({ ...s.db.prepare('SELECT email, phone, notify, lang FROM passes').get() }, { email: 'aina@contoh.test', phone: '60123456789', notify: 1, lang: 'en' });
+  assert.match(await (await fetch((await s.get('/')).url + 'akses', { headers: { cookie: r.headers.get('set-cookie').split(';')[0] } })).text(), /Pasport dalam telefon ini/);
+});
+
+test('Akses HBN: bad input, consent, other sites and robots are refused', async (t) => {
+  const s = await start(t); await s.login(); await s.post('/urus/pra-daftar', { open: '1' });
+  for (const bad of [{ nick: ' ' }, { age: '99' }, { district: 'Johor' }, { email: 'aina' }, { phone: '12345' }, { phone: '+65 9123 4567' }, { agree: '' }]) {
+    const r = await s.post('/akses', { ...VISITOR, ...bad });
+    assert.equal(r.status, 400, JSON.stringify(bad)); assert.match(await r.text(), /role="alert"/);
+  }
+  assert.equal((await s.post('/akses', VISITOR, { origin: 'https://jahat.test' })).status, 403);
+  await s.post('/akses', { ...VISITOR, website: 'spam' });
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM passes').get().n, 0);
+  for (let i = 0; i < 60; i++) assert.equal((await s.post('/akses', VISITOR)).status, 303);
+  assert.match(await (await s.post('/akses', VISITOR)).text(), /Terlalu banyak pendaftaran/);
+});
+
+test('Akses HBN: visitor can stop notifications and delete; organiser gets the list', async (t) => {
+  const s = await start(t); 
+  assert.doesNotMatch(await s.text('/urus/pra-daftar.csv'), /No\. akses/); // login first
+  await s.login(); await s.post('/urus/pra-daftar', { open: '1' });
+  const a = (await s.post('/akses', { ...VISITOR, nick: '=1+1' })).headers.get('location'), b = (await s.post('/akses', { ...VISITOR, nick: 'Budi' })).headers.get('location');
+  assert.equal((await s.post(`${a}/notifikasi`, { on: '0' })).status, 303);
+  assert.match(await s.text('/urus'), /<b>2<\/b> pengunjung berdaftar, <b>1<\/b> menerima/);
+  const csv = await s.text('/urus/pra-daftar.csv');
+  assert.match(csv, /"'=1\+1","18 hingga 24 tahun","Klang","aina@contoh\.test","60123456789","Tidak"/);
+  assert.equal((await s.post(`${b}/padam`, {}, { origin: 'https://jahat.test' })).status, 403);
+  assert.equal((await s.post(`${b}/padam`, {})).status, 303);
+  assert.equal((await s.get(b)).status, 404);
+  assert.equal(s.db.prepare('SELECT COUNT(*) n FROM passes').get().n, 1);
+});
+
+test('Akses HBN closes itself after the event', async (t) => {
+  const s = await start(t); await s.login(); await s.post('/urus/pra-daftar', { open: '1' }); await s.post('/urus/2027/butiran', DETAILS);
+  s.state.now = at('2027-05-16T20:00:00'); assert.equal((await s.post('/akses', VISITOR)).status, 303);
+  s.state.now = at('2027-05-17T00:01:00'); assert.match(await s.text('/akses'), /sudah ditutup/);
+  await s.post('/urus/tutup', { confirm: '2027' });
+  assert.match(await s.text('/akses'), /2028 belum dibuka/);
+});

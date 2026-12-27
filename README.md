@@ -8,7 +8,9 @@ Laman Hari Belia Negara Peringkat Negeri Selangor: edisi aktif di laman utama, s
 - Alamat laman 2025 yang lama (`/aktiviti`, `/semarak-hbn-daerah`, ...) dimajukan ke `/2025`.
 - `/urus` skrin penganjur: butiran, atur cara, gambar, pengumuman, dan **Tutup edisi** (arkibkan tahun ini, buka tahun depan).
 - Kandungan 2024 hingga 2026 ada di `src/seed.js`. Edisi yang disunting di `/urus` tidak lagi ditimpa oleh fail itu.
-- Akses HBN (pasport cop pengunjung dan cabutan bertuah) belum dibina di sini; `/akses` dikhaskan untuknya.
+- `/akses` **Pra-Daftar Akses HBN**: nama panggilan, umur, daerah, e-mel dan telefon, kemudian pasport digital dengan kod QR di `/akses/p/<token>`. Ditutup sehingga penganjur membukanya di `/urus`, dan tutup sendiri selepas hari terakhir acara.
+- E-mel dan telefon dikumpul dengan persetujuan untuk notifikasi program HBN Selangor sahaja. Hanya hubungi baris "Notifikasi: Ya" dalam CSV. Laman ini belum menghantar notifikasi.
+- Belum dibina: imbasan kru, cop, ganjaran dan cabutan bertuah.
 
 ## Hostinger (Node.js web app)
 

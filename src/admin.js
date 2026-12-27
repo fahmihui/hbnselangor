@@ -1,5 +1,6 @@
 // Organiser screen (/urus), BM only. Every public text has a BM and an EN box.
 const { esc, pick, dateRange, clock, dayCount } = require('./views');
+const { AGES } = require('./akses');
 
 const page = (title, body, admin) => `<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} | Urus HBN Selangor</title>
 <link rel="icon" href="/img/hbn.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="/site.css"></head><body class="adm">
@@ -11,13 +12,21 @@ const area = (label, name, value) => `<label>${label}<textarea name="${name}" ro
 
 const loginPage = (n) => page('Log masuk', `<section class="sec nar"><h1>Log masuk penganjur</h1>${note(n)}<form method="post" action="/urus/masuk">${field('E-mel', 'email', '', 'type="email" required autocomplete="username"')}${field('Kata laluan', 'password', '', 'type="password" required autocomplete="current-password"')}<button class="btn">Log masuk</button></form></section>`);
 
-function dashboard({ editions, announcements, admin, msg }) {
+function akses(a, p) {
+  const open = Boolean(a.data.prereg), bars = (title, rows) => (rows.length ? `<div><h3>${title}</h3><ul class="rows">${rows.map(([k, n]) => `<li><span>${esc(k)}</span><b>${n}</b></li>`).join('')}</ul></div>` : '');
+  return `<section class="sec"><h2>Akses HBN: Pra-Daftar</h2><p>${open ? 'Borang <b>dibuka</b> di laman utama. Ia tutup sendiri selepas hari terakhir acara.' : 'Borang <b>ditutup</b>. Pengunjung belum boleh mendaftar.'}</p><p><b>${p.total}</b> pengunjung berdaftar, <b>${p.notify}</b> menerima notifikasi.</p>
+<div class="row"><form method="post" action="/urus/pra-daftar"><button class="btn${open ? ' o' : ''}" name="open" value="${open ? 0 : 1}">${open ? 'Tutup' : 'Buka'} Pra-Daftar</button></form>${p.total ? '<a class="btn n" href="/urus/pra-daftar.csv">Muat turun senarai (CSV)</a>' : ''}</div>${p.total ? '<p class="mut note">Senarai ini mengandungi e-mel dan nombor telefon. Jangan kongsi di luar urus setia.</p>' : ''}
+<div class="two">${bars('Umur', AGES.map(([k, t]) => [t[0], p.ages.find((x) => x.k === k)?.n]).filter((x) => x[1]))}${bars('Daerah', p.districts.map((x) => [x.k, x.n]))}</div></section>`;
+}
+
+function dashboard({ editions, announcements, admin, msg, passes }) {
   const a = editions.find((e) => e.status === 'active');
   return page('Urus', `<section class="sec"><h1>Edisi ${a.year}</h1><p class="lead">${esc([dateRange(a.data, 'ms'), pick(a.data.venue, 'ms')].filter(Boolean).join(', ') || 'Tarikh dan lokasi belum ditetapkan.')}</p>${note(msg)}<p><a class="btn n" href="/urus/${a.year}">Kemas kini edisi ${a.year}</a></p></section>
 <section class="sec"><h2>Umumkan sekarang</h2><p class="mut">Muncul di bahagian atas laman utama serta-merta.</p><form method="post" action="/urus/pengumuman">${field('Mesej (BM)', 'ms', '', 'required maxlength="160"')}${field('Mesej (English, pilihan)', 'en', '', 'maxlength="160"')}<button class="btn">Siarkan</button></form>
 ${announcements.length ? `<ul class="rows">${announcements.map((x) => `<li><span>${esc(x.ms)}${x.en ? `<br><span class="mut">${esc(x.en)}</span>` : ''}</span><form method="post" action="/urus/pengumuman/${x.id}/padam"><button class="lk2">Turunkan</button></form></li>`).join('')}</ul>` : ''}</section>
+${akses(a, passes)}
 <section class="sec"><h2>Arkib</h2><ul class="rows">${editions.filter((e) => e.status === 'archived').map((e) => `<li><span><b>${e.year}</b> ${esc(pick(e.data.venue, 'ms'))}</span><a href="/urus/${e.year}">Kemas kini</a></li>`).join('')}</ul></section>
-<section class="sec"><h2>Tutup edisi ${a.year}</h2><p>Edisi ${a.year} dipindahkan ke arkib, pengumuman diturunkan, pautan pendaftaran dibuang, dan halaman kosong untuk ${a.year + 1} dibuka di laman utama.</p><form method="post" action="/urus/tutup">${field(`Taip ${a.year} untuk mengesahkan`, 'confirm', '', 'required inputmode="numeric" autocomplete="off"')}<button class="btn">Tutup edisi ${a.year}</button></form></section>`, admin);
+<section class="sec"><h2>Tutup edisi ${a.year}</h2><p>Edisi ${a.year} dipindahkan ke arkib, pengumuman diturunkan, pautan pendaftaran dan Pra-Daftar ditutup, dan halaman kosong untuk ${a.year + 1} dibuka di laman utama.</p><form method="post" action="/urus/tutup">${field(`Taip ${a.year} untuk mengesahkan`, 'confirm', '', 'required inputmode="numeric" autocomplete="off"')}<button class="btn">Tutup edisi ${a.year}</button></form></section>`, admin);
 }
 
 function editPage({ edition, admin, msg }) {
