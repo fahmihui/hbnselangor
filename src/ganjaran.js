@@ -8,7 +8,7 @@ const P = require('./profil');
 const { UserError } = require('./errors');
 
 const KINDS = [['gift', 'Hadiah di kaunter'], ['draw', 'Satu penyertaan tambahan cabutan bertuah'], ['sijil', 'E-sijil']];
-const STARTER = [{ kind: 'gift', need: 5, name_ms: 'Cenderahati di kaunter', name_en: 'Gift at the counter' }, { kind: 'draw', need: 9, name_ms: 'Penyertaan tambahan cabutan', name_en: 'Extra lucky draw entry' }, { kind: 'sijil', need: 13, name_ms: 'E-sijil Penjelajah HBN', name_en: 'HBN Explorer e-certificate' }];
+const STARTER = [{ kind: 'gift', need: 5, name_ms: 'Cenderahati di kaunter', name_en: 'Gift at the counter' }, { kind: 'draw', need: 9, name_ms: 'Penyertaan tambahan cabutan', name_en: 'Extra lucky draw entry' }, { kind: 'sijil', need: 13, name_ms: 'E-sijil Pengunjung Aktif HBN', name_en: 'HBN Active Visitor e-certificate' }];
 const COUNT = '(SELECT COUNT(*) FROM claims WHERE reward_id = r.id) n';
 const list = (db, year) => db.prepare(`SELECT r.*, ${COUNT} FROM rewards r WHERE year = ? ORDER BY need, id`).all(year);
 const get = (db, id) => db.prepare(`SELECT r.*, ${COUNT} FROM rewards r WHERE id = ?`).get(Number(id) || 0);

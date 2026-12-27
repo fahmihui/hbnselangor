@@ -474,7 +474,7 @@ test('rewards that open by themselves: extra draw entry and certificate, from th
   const p = s.db.prepare('SELECT * FROM passes').get(), stamp = (a, b) => { for (let i = a; i <= b; i++) s.db.prepare('INSERT INTO stamps VALUES (?,?,?)').run(p.id, i, `2027-05-15T02:${10 + i}:00Z`); }, entries = () => L.pool(s.db, 2027, 0)[0].entries;
   stamp(1, 8); assert.equal(entries(), 1); assert.match(await s.text(pass), /Lagi 1 cop[^]*Lagi 5 cop/); assert.equal((await s.get(`${pass}/sijil`)).status, 302);
   stamp(9, 9); assert.equal(entries(), 2); assert.match(await s.text(pass), /Penyertaan tambahan sudah dikira/); assert.match(await s.text('/admin/cabutan'), /satu lagi pada 9 cop/);
-  stamp(10, 13); assert.equal(entries(), 2); assert.match(await s.text(`${pass}/sijil`), /<h1>Sijil Penjelajah HBN<[^]*Aina[^]*13 stesen[^]*15 Mei 2027/); assert.match(await s.text(`/en${pass}/sijil`), /explored 13 stations/);
+  stamp(10, 13); assert.equal(entries(), 2); assert.match(await s.text(`${pass}/sijil`), /<h1>Sijil Pengunjung Aktif HBN<[^]*Aina[^]*13 stesen[^]*15 Mei 2027/); assert.match(await s.text(`/en${pass}/sijil`), /explored 13 stations/);
   const link = (await s.text('/admin/ganjaran')).match(/\/krew\/[\w-]{22}/)[0]; s.as(cookieOf(await s.post(link, {})));
   const seen = await s.text(`/s/${p.code}`); assert.match(seen, /Cenderahati/); assert.doesNotMatch(seen, /E-sijil|Penyertaan/);
 });
