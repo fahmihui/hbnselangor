@@ -14,6 +14,7 @@ const S = require('./stesen');
 const C = require('./akaun');
 const D = require('./simpan');
 const L = require('./cabutan');
+const G = require('./ganjaran');
 const { UserError } = require('./errors');
 
 // Pages of the 2025 website, so shared links and search results still work.
@@ -59,7 +60,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     const r = express.Router(), en = lang === 'en';
     const split = () => { const all = editions(); return { active: all.find((e) => e.status === 'active'), archived: all.filter((e) => e.status === 'archived') }; };
     r.get('/', (req, res) => { const s = split(); show(lang, req, res, { path: '/', body: V.home({ ...s, announcements: announcements(s.active.year), now: malaysiaNow(clock()), lang, prereg: preregOpen(s.active), news: news() }) }); });
-    r.get('/atur-cara', (req, res) => show(lang, req, res, { path: '/atur-cara', title: en ? 'Programme' : 'Atur cara', body: (() => { const s = split(); return V.programmePage({ ...s, now: malaysiaNow(clock()), lang, more: S.publicList(S.list(db, s.active.year), s.active.data, lang) }); })() }));
+    r.get('/atur-cara', (req, res) => show(lang, req, res, { path: '/atur-cara', title: en ? 'Programme' : 'Atur cara', body: (() => { const s = split(); return V.programmePage({ ...s, now: malaysiaNow(clock()), lang, more: S.publicList(S.list(db, s.active.year), s.active.data, lang) + G.publicPart(db, s.active.year, lang) }); })() }));
     r.get('/berita', (req, res) => show(lang, req, res, { path: '/berita', title: en ? 'News' : 'Berita', body: V.newsPage({ news: news(), lang }) }));
     r.get('/arkib', (req, res) => show(lang, req, res, { path: '/arkib', title: en ? 'Archive' : 'Arkib', body: V.archivePage({ ...split(), lang }) }));
 
@@ -88,7 +89,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
       }
     });
     r.param('token', (req, res, next, k) => { req.pass = db.prepare('SELECT * FROM passes WHERE token = ?').get(k); next(req.pass ? undefined : 'route'); });
-    r.get('/akses/p/:token', (req, res) => show(lang, req, res, { personal: true, path: `/akses/p/${req.pass.token}`, title: en ? 'My passport' : 'Pasport saya', body: K.passPage({ lang, pass: req.pass, url: `${site}/akses/p/${req.pass.token}`, scan: `${site}/s/${req.pass.code}`, stamps: L.wonNote(db, req.pass, lang) + S.passportPages(db, req.pass, lang), key: db.piiKey, today: malaysiaNow(clock()).date, said: req.query.ok === '1' ? (en ? 'Saved.' : 'Disimpan.') : '' }) }));
+    r.get('/akses/p/:token', (req, res) => show(lang, req, res, { personal: true, path: `/akses/p/${req.pass.token}`, title: en ? 'My passport' : 'Pasport saya', body: K.passPage({ lang, pass: req.pass, url: `${site}/akses/p/${req.pass.token}`, scan: `${site}/s/${req.pass.code}`, stamps: L.wonNote(db, req.pass, lang) + S.passportPages(db, req.pass, lang) + G.passportPart(db, req.pass, lang), key: db.piiKey, today: malaysiaNow(clock()).date, said: req.query.ok === '1' ? (en ? 'Saved.' : 'Disimpan.') : '' }) }));
     const profile = (req, res, o = {}) => show(lang, req, res, { personal: true, path: `/akses/p/${req.pass.token}/profil`, title: en ? 'Update profile' : 'Kemaskini profil', body: P.page({ lang, pass: req.pass, key: db.piiKey, today: malaysiaNow(clock()).date, ...o }) });
     r.get('/akses/p/:token/profil', (req, res) => profile(req, res));
     r.post('/akses/p/:token/profil', body, (req, res) => {
@@ -102,6 +103,8 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
         res.status(400); profile(req, res, { values: req.body || {}, error: e.message });
       }
     });
+    r.get('/akses/p/:token/sijil', (req, res) => { const page = P.done(req.pass) && G.certificate(db, req.pass, lang, req.query.no); if (!page) return res.redirect(302, here(`/akses/p/${req.pass.token}`)); res.set('Cache-Control', 'no-store').send(page); });
+    r.get('/akses/p/:token/sijil/:who', (req, res, next) => { const i = P.done(req.pass) && G.opened(db, req.pass) && G.signImage(db, req.pass.year, req.params.who); if (!i) return next(); res.set('Cache-Control', 'no-store').type(i.ext).send(Buffer.from(i.img)); });
     r.post('/akses/p/:token/notifikasi', body, (req, res) => {
       if (!sameOrigin(req)) return res.status(403).send('Permintaan ditolak.');
       db.prepare('UPDATE passes SET notify = ? WHERE id = ?').run(req.body?.on === '1' ? 1 : 0, req.pass.id);
@@ -132,12 +135,14 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
   const crew = express.Router(), crewForm = express.urlencoded({ extended: false, limit: '2kb' });
   const passByCode = (code) => db.prepare('SELECT * FROM passes WHERE code = ? AND year = ?').get(String(code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10), activeEdition().year);
   const crewOf = (req) => S.byKey(db, S.crewKey(req), activeEdition().year);
+  const counterOf = (req) => G.byKey(db, S.crewKey(req), activeEdition().year);
   crew.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
     if (req.method !== 'GET' && !sameOrigin(req)) return res.status(403).send('Permintaan ditolak.');
     next();
   });
   crew.get('/s/:code', (req, res) => {
+    if (counterOf(req)) { const p = passByCode(req.params.code); return res.status(p ? 200 : 404).send(G.crewPass(db, p)); }
     const st = crewOf(req);
     if (!st) return res.send(S.scanInfo()); // the same page for any code, so it tells an outsider nothing
     const pass = passByCode(req.params.code);
@@ -145,10 +150,19 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     res.send(S.crewPass({ st, pass, at: db.prepare('SELECT at FROM stamps WHERE pass_id = ? AND station_id = ?').get(pass.id, st.id)?.at, total: db.prepare('SELECT COUNT(*) n FROM stamps WHERE pass_id = ?').get(pass.id).n }));
   });
   crew.get('/krew', (req, res) => {
+    if (counterOf(req)) return res.send(G.crewHome(G.list(db, activeEdition().year)));
     const st = crewOf(req);
     if (!st) return res.status(404).send(S.crewEnded());
     const midnight = new Date(Date.parse(`${malaysiaNow(clock()).date}T00:00:00+08:00`)).toISOString();
     res.send(S.crewHome(st, db.prepare('SELECT COUNT(*) n FROM stamps WHERE station_id = ? AND at >= ?').get(st.id, midnight).n, req.query.ok === 'batal' ? { text: 'Cop dibatalkan.' } : null));
+  });
+  crew.post(['/krew/beri', '/krew/tarik', '/krew/cari'], crewForm, (req, res, next) => {
+    if (!counterOf(req)) return req.path === '/krew/cari' ? next() : res.status(403).send(S.crewEnded());
+    const pass = passByCode(req.body?.code);
+    if (!pass) return res.status(404).send(G.crewPass(db));
+    if (req.path === '/krew/beri') G.give(db, pass, req.body.reward, new Date(clock()).toISOString());
+    if (req.path === '/krew/tarik') G.takeBack(db, pass, req.body.reward);
+    res.redirect(303, `/s/${pass.code}`);
   });
   crew.post(['/krew/cop', '/krew/batal', '/krew/cari'], crewForm, (req, res) => {
     const st = crewOf(req), what = req.path.slice(6);
@@ -160,6 +174,8 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     res.redirect(303, `/s/${pass.code}`);
   });
   crew.post('/krew/keluar', (req, res) => res.set('Set-Cookie', S.crewCookie('', prod)).redirect(303, '/'));
+  crew.get('/krew/:key', (req, res, next) => { const c = G.byKey(db, req.params.key, activeEdition().year); if (!c) return next(); res.send(G.crewStart(c)); });
+  crew.post('/krew/:key', (req, res, next) => { const c = G.byKey(db, req.params.key, activeEdition().year); if (!c) return next(); res.set('Set-Cookie', S.crewCookie(c.key, prod)).redirect(303, '/krew'); });
   crew.get('/krew/:key', (req, res) => { const st = S.byKey(db, req.params.key, activeEdition().year); if (!st) return res.status(404).send(S.crewEnded()); res.send(S.crewStart(st)); });
   crew.post('/krew/:key', (req, res) => { const st = S.byKey(db, req.params.key, activeEdition().year); if (!st) return res.status(404).send(S.crewEnded()); res.set('Set-Cookie', S.crewCookie(st.key, prod)).redirect(303, '/krew'); });
   // Mounted by path so its no-store and origin checks stay off the rest of the site.
@@ -200,7 +216,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     res.status(403).send(A.denied(req.admin));
   });
 
-  const SAID = { hadiah: 'Hadiah disimpan.', buanghadiah: 'Hadiah dipadam.', undi: 'Keputusan dikemas kini.', laluan: 'Kata laluan ditukar.', keluarkan: 'Akaun dibuang.', senarai: 'Kebenaran senarai pengunjung dikemas kini.', stesen: 'Aktiviti disimpan.', padam: 'Aktiviti dipadam.', bukaimbas: 'Imbasan dibuka.', tutupimbas: 'Imbasan ditutup.', pautan: 'Pautan ditukar. Beri pautan baharu kepada krew.', simpan: 'Disimpan.', siar: 'Pengumuman disiarkan.', turun: 'Pengumuman diturunkan.', tutup: 'Edisi ditutup dan kini di arkib.', gambar: 'Gambar dikemas kini.', buka: 'Pra-Daftar dibuka.', henti: 'Pra-Daftar ditutup.', berita: 'Berita disimpan.', buang: 'Berita dibuang.' };
+  const SAID = { tandatangan: 'Tandatangan sijil disimpan.', ganjaran: 'Ganjaran disimpan.', buangganjaran: 'Ganjaran dipadam.', bukakaunter: 'Kaunter dibuka.', tutupkaunter: 'Kaunter ditutup.', pautankaunter: 'Pautan ditukar. Beri pautan baharu kepada krew kaunter.', hadiah: 'Hadiah disimpan.', buanghadiah: 'Hadiah dipadam.', undi: 'Keputusan dikemas kini.', laluan: 'Kata laluan ditukar.', keluarkan: 'Akaun dibuang.', senarai: 'Kebenaran senarai pengunjung dikemas kini.', stesen: 'Aktiviti disimpan.', padam: 'Aktiviti dipadam.', bukaimbas: 'Imbasan dibuka.', tutupimbas: 'Imbasan ditutup.', pautan: 'Pautan ditukar. Beri pautan baharu kepada krew.', simpan: 'Disimpan.', siar: 'Pengumuman disiarkan.', turun: 'Pengumuman diturunkan.', tutup: 'Edisi ditutup dan kini di arkib.', gambar: 'Gambar dikemas kini.', buka: 'Pra-Daftar dibuka.', henti: 'Pra-Daftar ditutup.', berita: 'Berita disimpan.', buang: 'Berita dibuang.' };
   const msg = (req) => (Object.hasOwn(SAID, req.query.ok || '') ? { text: SAID[req.query.ok] } : null);
   const dash = (req, res, m = msg(req)) => { const all = editions(); res.send(A.dashboard({ editions: all, announcements: announcements(all.find((e) => e.status === 'active').year), admin: req.admin, msg: m, ...figures(all.find((e) => e.status === 'active').year) })); };
   // Once visitors' details are deleted, their totals stand in for the live figures.
@@ -254,6 +270,36 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
     db.prepare('DELETE FROM stations WHERE id = ?').run(req.station.id);
     return '/admin/stesen?ok=padam';
   }, stationPage));
+
+  // Rewards, Urus Setia only
+  const rewardList = (req, res, m = msg(req)) => {
+    const a = activeEdition(), e = (/^\d{4}$/.test(req.query.tahun || '') && edition(req.query.tahun)) || a;
+    res.send(A.page('Ganjaran', G.body(db, { year: e.year, active: e.year === a.year, site, stations: S.list(db, e.year).filter((s) => s.show).length, note: A.note(m), values: m?.error && !req.reward && req.body?.kind ? req.body : null }), req.admin));
+  };
+  u.param('reward', (req, res, next, id) => { const r = G.get(db, id); req.reward = r?.year === activeEdition().year ? r : null; next(req.reward ? undefined : 'route'); });
+  u.get('/ganjaran', (req, res) => rewardList(req, res));
+  u.post('/ganjaran', act((req) => { G.save(db, activeEdition().year, req.body); return '/admin/ganjaran?ok=ganjaran'; }, rewardList));
+  u.post('/ganjaran/cadangan', act(() => { const y = activeEdition().year; if (!G.list(db, y).length) tx(db, () => { for (const r of G.STARTER) G.save(db, y, r); }); return '/admin/ganjaran?ok=ganjaran'; }, rewardList));
+  u.post('/ganjaran/kaunter', (req, res) => { const on = req.body?.open === '1' ? 1 : 0; db.prepare('UPDATE counters SET "open" = ? WHERE year = ?').run(on, activeEdition().year); res.redirect(303, `/admin/ganjaran?ok=${on ? 'bukakaunter' : 'tutupkaunter'}`); });
+  u.post('/ganjaran/pautan', (req, res) => { G.setKey(db, activeEdition().year); res.redirect(303, '/admin/ganjaran?ok=pautankaunter'); });
+  u.get('/ganjaran/sijil', (req, res) => res.send(G.sample(db, activeEdition().year, clock(), req.query.no)));
+  u.get('/ganjaran/sijil/:who', (req, res, next) => { const i = G.signImage(db, activeEdition().year, req.params.who); if (!i) return next(); res.type(i.ext).send(Buffer.from(i.img)); });
+  const signUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1, fields: 3 } }).single('img');
+  u.post('/ganjaran/tandatangan/:who', (req, res, next) => signUpload(req, res, (err) => {
+    if (err instanceof multer.MulterError) { res.status(400); return rewardList(req, res, { error: true, text: 'Pilih satu gambar bawah 2 MB.' }); }
+    next(err);
+  }), act((req) => {
+    const ext = req.file && TYPES.find(([, ok]) => ok(req.file.buffer))?.[0];
+    if (req.file && !ext) throw new UserError('Pilih gambar PNG, JPG atau WebP.');
+    G.saveSign(db, activeEdition().year, req.params.who, req.body?.name, req.file && { ext, buffer: req.file.buffer });
+    return '/admin/ganjaran?ok=tandatangan';
+  }, rewardList));
+  u.post('/ganjaran/:reward', act((req) => { G.save(db, req.reward.year, req.body, req.reward); return '/admin/ganjaran?ok=ganjaran'; }, rewardList));
+  u.post('/ganjaran/:reward/padam', act((req) => {
+    if (req.reward.n) throw new UserError('Ganjaran ini sudah diberi, jadi ia tidak boleh dipadam.');
+    db.prepare('DELETE FROM rewards WHERE id = ?').run(req.reward.id);
+    return '/admin/ganjaran?ok=buangganjaran';
+  }, rewardList));
 
   // Lucky draw, Urus Setia only. Winners are drawn for the active edition; past results stay readable.
   const drawList = (req, res, m = msg(req)) => {

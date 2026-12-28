@@ -122,6 +122,39 @@ CREATE TABLE IF NOT EXISTS draws (
   at       TEXT NOT NULL,
   status   TEXT NOT NULL CHECK (status IN ('baru','sah','batal'))
 );
+-- Rewards for collecting stamps. kind: gift = handed over at the counter; draw = one more lucky draw
+-- entry; serta = certificate of participation; sijil = certificate for active visitors. All but gifts open by themselves. A claim outlives the visitor's details, so the stock count stays right.
+CREATE TABLE IF NOT EXISTS rewards (
+  id      INTEGER PRIMARY KEY,
+  year    INTEGER NOT NULL REFERENCES editions(year),
+  name_ms TEXT NOT NULL,
+  name_en TEXT NOT NULL DEFAULT '',
+  need    INTEGER NOT NULL,             -- stamps
+  kind    TEXT NOT NULL DEFAULT 'gift' CHECK (kind IN ('gift','draw','serta','sijil')),
+  stock   INTEGER                       -- NULL = no limit
+);
+CREATE TABLE IF NOT EXISTS claims (
+  id        INTEGER PRIMARY KEY,
+  reward_id INTEGER NOT NULL REFERENCES rewards(id),
+  pass_id   INTEGER REFERENCES passes(id) ON DELETE SET NULL,
+  at        TEXT NOT NULL,
+  UNIQUE (reward_id, pass_id)
+);
+-- Signatures and the JBSN logo on the certificate. Kept here, not in the public upload folder.
+CREATE TABLE IF NOT EXISTS signatures (
+  year INTEGER NOT NULL REFERENCES editions(year),
+  who  TEXT NOT NULL CHECK (who IN ('mbs','jbsn','logo')),
+  name TEXT NOT NULL,
+  ext  TEXT NOT NULL,
+  img  BLOB NOT NULL,
+  PRIMARY KEY (year, who)
+);
+-- The rewards counter's crew link, one for each edition.
+CREATE TABLE IF NOT EXISTS counters (
+  year   INTEGER PRIMARY KEY REFERENCES editions(year),
+  key    TEXT NOT NULL UNIQUE,
+  "open" INTEGER NOT NULL DEFAULT 1
+);
 -- What is left of an edition once its visitors' details are deleted (simpan.js): counts only.
 CREATE TABLE IF NOT EXISTS visitor_totals (
   year       INTEGER PRIMARY KEY REFERENCES editions(year),
