@@ -1,4 +1,6 @@
 // Public pages, in BM (/) and English (/en). Text pairs are [BM, EN].
+// The stylesheet's address carries its own hash, so browsers and caches fetch it again after every change.
+const CSS = `/site.css?v=${require('node:crypto').createHash('sha256').update(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'site.css'))).digest('hex').slice(0, 10)}`;
 const MONTHS = { ms: ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'], en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] };
 const DAYS = { ms: ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'], en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] };
 
@@ -54,7 +56,7 @@ function layout({ lang, path, title, desc, body, year, site, image, akses, noind
 ${noindex ? '<meta name="robots" content="noindex">' : ''}<link rel="canonical" href="${esc(site + u(path))}"><link rel="alternate" hreflang="ms" href="${esc(site + path)}"><link rel="alternate" hreflang="en" href="${esc(site + helpers('en').u(path))}">
 <meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc || t('state'))}"><meta property="og:image" content="${esc(site + (image || '/img/hero.jpg'))}"><meta name="theme-color" content="#ea272e">
 <link rel="icon" href="/img/hbn.png"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Figtree:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="/site.css"></head><body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Figtree:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="${CSS}"></head><body>
 <a class="skip" href="#main">${t('skip')}</a>
 <header><div class="in bar"><a class="lg" href="${u('/')}"><img src="/img/hbn.png" alt="" width="52" height="46"><span>HBN<br>Selangor</span></a>
 <nav aria-label="${t('menu')}">${nav.map(([p, k]) => `<a href="${u(p)}"${here(p) ? ' aria-current="page"' : ''}>${t(k)}</a>`).join('')}</nav>
@@ -170,4 +172,4 @@ ${sec(t('posters'), d.posters.length ? shots(d.posters, 'po', 'poster') : '', 'p
 
 const message = (h, p) => `<section class="sec must"><div class="in"><h1>${esc(h)}</h1><p class="lead">${esc(p)}</p></div></section>`;
 
-module.exports = { addDays, dayName, layout, home, programmePage, newsPage, archivePage, editionPage, message, stageOf, nowNext, dateRange, dayCount, clock, esc, pick, safeUrl };
+module.exports = { CSS, addDays, dayName, layout, home, programmePage, newsPage, archivePage, editionPage, message, stageOf, nowNext, dateRange, dayCount, clock, esc, pick, safeUrl };

@@ -1,5 +1,5 @@
 // Organiser screen (/admin), BM only. Every public text has a BM and an EN box.
-const { esc, pick, dateRange, clock, dayCount } = require('./views');
+const { CSS, esc, pick, dateRange, clock, dayCount } = require('./views');
 const { AGES, SOURCES } = require('./akses');
 const { ETHNIC, GENDERS } = require('./profil');
 const { MARKS, INKS } = require('./stesen');
@@ -7,7 +7,7 @@ const { KEEP_DAYS, lastDay } = require('./simpan');
 
 const full = (admin) => admin?.role === 'urusetia';
 const page = (title, body, admin) => `<!DOCTYPE html><html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} | Urus HBN Selangor</title>
-<link rel="icon" href="/img/hbn.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Figtree:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="/site.css"></head><body class="adm">
+<link rel="icon" href="/img/hbn.png"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Figtree:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="${CSS}"></head><body class="adm">
 <header><div class="in"><a class="lg" href="/admin"><img src="/img/hbn.png" alt="" width="52" height="46"><span>Urus HBN<br>Selangor</span></a>${admin ? '<nav aria-label="Menu"><a href="/admin">Urus</a><a href="/admin/akaun">Akaun</a><a href="/">Lihat laman</a></nav><form method="post" action="/admin/keluar"><button class="lk2">Log keluar</button></form>' : ''}</div></header><main class="in" id="main">${body}</main></body></html>`;
 
 const note = (n) => (n ? `<p class="msg${n.error ? ' er' : ''}" role="${n.error ? 'alert' : 'status'}">${esc(n.text)}</p>` : '');
