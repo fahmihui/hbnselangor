@@ -34,6 +34,13 @@ test('every archived edition works in both languages and its pictures exist', as
   assert.match(await s.text('/en/2025'), /hreflang="ms" lang="ms"|href="\/2025"/);
 });
 
+test('front page lists every past edition with a year tab and photo stack', async (t) => {
+  const s = await start(t), html = await s.text('/');
+  for (const y of [2022, 2023, 2024, 2025, 2026]) { assert.match(html, new RegExp(`href="#c${y}"`)); assert.match(html, new RegExp(`id="c${y}" href="/${y}"`)); }
+  assert.match(html, /class="stack"><figure class="f0"><img src="\/img\/hero\.jpg"/);
+  assert.match(html, /class="wm" aria-hidden="true"/);
+});
+
 test('old addresses forward to the 2025 archive', async (t) => {
   const s = await start(t);
   for (const [p, to] of [['/aktiviti', '/2025#pengisian'], ['/semarak-hbn-daerah', '/2025#daerah'], ['/daftar', '/2025']]) {
