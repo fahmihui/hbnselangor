@@ -103,4 +103,4 @@ function stationBody({ s, days, note, site, values }) {
 <section class="sec"><h2>Padam aktiviti</h2>${s.n ? `<p>${s.n} pengunjung sudah mendapat cop ini, jadi ia tidak boleh dipadam. Tutup imbasan atau sembunyikannya.</p>` : `<form method="post" action="${base}/padam"><button class="btn o">Padam aktiviti ini</button></form>`}</section>`;
 }
 
-module.exports = { MARKS, INKS, list, get, byKey, save, newKey, publicList, passportPages, crewKey, crewCookie, crewStart, crewHome, crewEnded, crewPass, scanInfo, listBody, stationBody };
+module.exports = { shell, msgOf, manual, MARKS, INKS, list, get, byKey, save, newKey, publicList, passportPages, crewKey, crewCookie, crewStart, crewHome, crewEnded, crewPass, scanInfo, listBody, stationBody };
