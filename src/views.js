@@ -1,4 +1,6 @@
 // Public pages, in BM (/) and English (/en). Text pairs are [BM, EN].
+// The stylesheet's address carries its own hash, so browsers and caches fetch it again after every change.
+const CSS = `/site.css?v=${require('node:crypto').createHash('sha256').update(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'site.css'))).digest('hex').slice(0, 10)}`;
 const MONTHS = { ms: ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'], en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] };
 const DAYS = { ms: ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'], en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] };
 
@@ -54,18 +56,19 @@ function layout({ lang, path, title, desc, body, year, site, image, akses, noind
 ${noindex ? '<meta name="robots" content="noindex">' : ''}<link rel="canonical" href="${esc(site + u(path))}"><link rel="alternate" hreflang="ms" href="${esc(site + path)}"><link rel="alternate" hreflang="en" href="${esc(site + helpers('en').u(path))}">
 <meta property="og:title" content="${esc(full)}"><meta property="og:description" content="${esc(desc || t('state'))}"><meta property="og:image" content="${esc(site + (image || '/img/hero.jpg'))}"><meta name="theme-color" content="#ea272e">
 <link rel="icon" href="/img/hbn.png"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="/site.css"></head><body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Figtree:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="${CSS}"></head><body>
 <a class="skip" href="#main">${t('skip')}</a>
-<header><div class="in"><a class="lg" href="${u('/')}"><img src="/img/hbn.png" alt="" width="52" height="46"><span>HBN<br>Selangor</span></a>
+<header><div class="in bar"><a class="lg" href="${u('/')}"><img src="/img/hbn.png" alt="" width="52" height="46"><span>HBN<br>Selangor</span></a>
 <nav aria-label="${t('menu')}">${nav.map(([p, k]) => `<a href="${u(p)}"${here(p) ? ' aria-current="page"' : ''}>${t(k)}</a>`).join('')}</nav>
 <div class="lang" role="group" aria-label="Bahasa / Language">${['ms', 'en'].map((l) => (l === lang ? `<span aria-current="true">${l === 'ms' ? 'BM' : 'EN'}</span>` : `<a href="${other}" hreflang="${l}" lang="${l}" aria-label="${l === 'ms' ? 'Bahasa Melayu' : 'English'}">${l === 'ms' ? 'BM' : 'EN'}</a>`)).join('')}</div></div></header>
 <main id="main">${body}</main>
-<footer><div class="in row"><img src="/img/mbs.png" alt="Majlis Belia Negeri Selangor" width="58" height="58"><div><b>${t('state')}</b><br><span class="sm">${t('source')} <a href="https://beliaselangor.com">beliaselangor.com</a></span></div></div></footer></body></html>`;
+<footer><div class="in"><div class="fg"><div class="row"><img src="/img/mbs.png" alt="Majlis Belia Negeri Selangor" width="58" height="58"><div><b>${t('state')}</b><br><span class="sm">${t('source')} <a href="https://beliaselangor.com">beliaselangor.com</a></span></div></div>
+<nav class="fl" aria-label="${lang === 'en' ? 'Pages' : 'Laman'}">${nav.map(([p, k]) => `<a href="${u(p)}">${t(k)}</a>`).join('')}<a href="https://beliaselangor.com">beliaselangor.com</a></nav></div><div class="wm" aria-hidden="true">HBN <span>Selangor</span></div></div></footer></body></html>`;
 }
 
 function card(e, lang) {
   const { u, img, L } = helpers(lang), d = e.data, cover = d.photos[0] || d.posters[0];
-  return `<a class="ed" href="${u(`/${e.year}`)}">${cover ? img(cover, `HBN Selangor ${e.year}`) : `<div class="ph big">${e.year}</div>`}<div class="t"><div class="big">${e.year}</div><b>${L(d.venue)}</b><br>${esc(dateRange(d, lang))}</div></a>`;
+  return `<a class="ed" id="c${e.year}" href="${u(`/${e.year}`)}">${cover ? img(cover, `HBN Selangor ${e.year}`) : `<div class="ph big">${e.year}</div>`}<div class="t"><div class="big">${e.year}</div><b>${L(d.venue)}</b><br>${esc(dateRange(d, lang))}</div></a>`;
 }
 
 // n: rows of the news table. Every item links to the original report.
@@ -124,12 +127,18 @@ function home({ active, archived, announcements, now, lang, prereg, news = [] })
       last && cell(en ? 'Last edition' : 'Edisi lepas', esc(dateRange(last.data, lang)), L(last.data.venue)),
       last && last.data.facts[1] && cell(...last.data.facts[1].map(L), `HBN Selangor ${last.year}`)].filter(Boolean).join('');
   }
+  const shots = archived.flatMap((e) => e.data.photos.slice(0, 2).map((p) => ({ src: p.src, alt: `HBN Selangor ${e.year}` })));
+  const stack = [{ src: '/img/hero.jpg', alt: en ? 'Young people and guests at HBN Selangor' : 'Belia dan tetamu di HBN Selangor' }, ...shots.slice(0, 2)];
+  const cta = shots.slice(2, 4), badge = stage === 'before' && last ? dateRange(last.data, lang) : where;
+  const tick = [H[0], H[1], last && `${en ? 'Last edition' : 'Edisi lepas'}: ${dateRange(last.data, lang)}, ${pick(last.data.venue, lang)}`, archived.length && (en ? `${archived.length} editions in the archive` : `${archived.length} edisi dalam arkib`)].filter(Boolean);
   return `${announcements.length ? `<div class="ann"><div class="in">${announcements.map((a) => `<p>${L([a.ms, a.en])}</p>`).join('')}</div></div>` : ''}
-<section class="hero"><div class="bolt" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="in"><div class="tx"><h1>${H[0]}</h1><p>${esc(H[1])}</p><div class="row">${H[2]}</div></div></div></section><div class="edge"></div>
+${tick.length ? `<div class="tick" aria-hidden="true"><div>${[...tick, ...tick].map((x) => `<span>${esc(x)}</span>`).join('')}</div></div>` : ''}
+<section class="hero"><div class="bolt" aria-hidden="true"><i></i><i></i><i></i></div><div class="in"><div class="tx"><h1>${H[0]}</h1><p>${esc(H[1])}</p><div class="row">${H[2]}</div></div><div class="stack">${stack.map((p, i) => `<figure class="f${i}"><img src="${esc(p.src)}" alt="${esc(p.alt)}"${i ? ' loading="lazy"' : ''}></figure>`).join('')}${badge ? `<span class="badge">${esc(badge)}</span>` : ''}</div></div></section><div class="edge"></div>
 ${strip ? `<section class="black sec"><div class="in now">${strip}</div></section>` : ''}
 ${pick(d.intro, lang) ? `<section class="sec"><div class="in"><p class="lead">${L(d.intro)}</p></div></section>` : ''}
-<section class="must sec"><div class="in"><div class="row sp"><h2>${t('past')}</h2>${btn(u('/arkib'), t('full'))}</div><div class="cards">${archived.slice(0, 3).map((e) => card(e, lang)).join('')}</div></div></section>
-${news.length ? `<section class="sec"><div class="in"><div class="row sp"><h2>${t('news')}</h2>${btn(u('/berita'), t('allNews'), true)}</div>${newsList(news.slice(0, 4), lang)}</div></section>` : ''}`;
+<section class="must sec"><div class="in"><div class="row sp"><h2>${t('past')}</h2>${btn(u('/arkib'), t('full'))}</div>${archived.length > 1 ? `<nav class="yrs ytab" aria-label="${en ? 'Year' : 'Tahun'}">${archived.map((e) => `<a class="btn o" href="#c${e.year}">${e.year}</a>`).join('')}</nav>` : ''}<div class="cards rail">${archived.map((e) => card(e, lang)).join('')}</div></div></section>
+${news.length ? `<section class="sec"><div class="in"><div class="row sp"><h2>${t('news')}</h2>${btn(u('/berita'), t('allNews'), true)}</div>${newsList(news.slice(0, 4), lang)}</div></section>` : ''}
+${stage === 'before' ? `<section class="sec"><div class="in"><div class="cta"><div><h2>${en ? `See you at HBN Selangor ${active.year}` : `Jumpa di HBN Selangor ${active.year}`}</h2><p>${esc(H[1])}</p><div class="row">${last ? btn(u(`/${last.year}`), en ? `See the ${last.year} edition` : `Lihat edisi ${last.year}`) : ''}${btn(u('/arkib'), t('full'), true)}</div></div>${cta.length ? `<div class="pics">${cta.map((p) => `<img src="${esc(p.src)}" alt="" loading="lazy">`).join('')}</div>` : ''}</div></div></section>` : ''}`;
 }
 
 const dayName = (start, n, lang) => { const iso = addDays(start, n - 1); return `${DAYS[lang][utc(iso).getUTCDay()]}, ${longDate(iso, lang)}`; };
@@ -163,4 +172,4 @@ ${sec(t('posters'), d.posters.length ? shots(d.posters, 'po', 'poster') : '', 'p
 
 const message = (h, p) => `<section class="sec must"><div class="in"><h1>${esc(h)}</h1><p class="lead">${esc(p)}</p></div></section>`;
 
-module.exports = { addDays, dayName, layout, home, programmePage, newsPage, archivePage, editionPage, message, stageOf, nowNext, dateRange, dayCount, clock, esc, pick, safeUrl };
+module.exports = { CSS, addDays, dayName, layout, home, programmePage, newsPage, archivePage, editionPage, message, stageOf, nowNext, dateRange, dayCount, clock, esc, pick, safeUrl };
