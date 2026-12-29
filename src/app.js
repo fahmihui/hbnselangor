@@ -37,7 +37,7 @@ function createApp(db, { clock = Date.now, env = process.env, uploadDir = env.UP
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
   app.use((req, res, next) => {
-    res.set({ 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; script-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'" });
+    res.set({ 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; frame-src https://www.youtube-nocookie.com; script-src 'none'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'" });
     next();
   });
   app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));

@@ -1,11 +1,14 @@
 // Past editions, from MBS and JBSN Selangor's own announcements.
 // Text is [BM, EN]. A plain string is the same in both languages.
+// videos: [title, YouTube id].
 // Rows an organiser has edited are never overwritten by this file.
 
 const jbsn = 'JBSN Selangor';
 const mbs = 'Majlis Belia Negeri Selangor';
 const pics = (year, n, credit) => Array.from({ length: n }, (_, i) => ({ src: `/img/${year}-${i + 1}.jpg`, credit }));
 const posters = (year, n, credit) => Array.from({ length: n }, (_, i) => ({ src: `/img/${year}-p${i + 1}.jpg`, credit }));
+
+const videos = (year, ...ids) => ids.map((id, i) => [ids.length > 1 ? `Video HBN Selangor ${year} (${i + 1})` : `Video HBN Selangor ${year}`, id]);
 
 const EDITIONS = {
   2026: {
@@ -36,6 +39,7 @@ const EDITIONS = {
       ['Klang', ['17 Mei', '17 May'], 'Balai Raya Kampung Haji Syarif Meru'],
     ],
     photos: pics(2026, 8, jbsn),
+    videos: videos(2026, 'vzfuprDgkqM'),
     posters: posters(2026, 5, mbs),
     links: [
       [['Album penuh jurugambar MBS', 'Full album by the MBS photographer'], 'https://drive.google.com/drive/folders/1-vS-jonbPT5pOvzFUGuzktzuYOnGh_1J'],
@@ -83,6 +87,7 @@ const EDITIONS = {
       ['Sepang', ['15 Mei', '15 May'], 'Sekolah Kiblah, Jenderam Hulu'],
     ],
     photos: pics(2025, 15, mbs),
+    videos: videos(2025, 'LY2ifw_5NU4', 'jJko_0hU48I', 'grj2d4XUZLw'),
     posters: posters(2025, 20, mbs),
     maps: [
       ['Aras G: Jualan Rahmah MADANI', 'Level G: Rahmah MADANI sale'],
@@ -164,5 +169,5 @@ const EDITIONS = {
   },
 };
 
-const BLANK = { start: '', end: '', venue: '', theme: '', intro: ['', ''], facts: [], groups: [], programme: [], districts: [], photos: [], posters: [], links: [] };
+const BLANK = { start: '', end: '', venue: '', theme: '', intro: ['', ''], facts: [], groups: [], programme: [], districts: [], photos: [], posters: [], videos: [], links: [] };
 module.exports = { EDITIONS, BLANK, FIRST_ACTIVE: 2027 };

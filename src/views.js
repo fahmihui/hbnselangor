@@ -32,7 +32,7 @@ const T = {
   source: ['Maklumat edisi lepas diambil daripada hebahan rasmi MBS dan JBSN Selangor.', 'Past edition details come from official MBS and JBSN Selangor announcements.'],
   past: ['Edisi terdahulu', 'Past editions'], all: ['Semua edisi', 'All editions'], full: ['Buka arkib', 'Open the archive'],
   date: ['Tarikh', 'Date'], venue: ['Lokasi', 'Venue'], theme: ['Tema', 'Theme'], hours: ['Waktu', 'Hours'],
-  gallery: ['Galeri', 'Gallery'], posters: ['Poster', 'Posters'], maps: ['Pelan lantai', 'Floor plans'], activities: ['Pengisian', 'Activities'], districts: ['Semarak HBN di daerah', 'Semarak HBN in the districts'],
+  gallery: ['Galeri', 'Gallery'], videos: ['Video', 'Videos'], posters: ['Poster', 'Posters'], maps: ['Pelan lantai', 'Floor plans'], activities: ['Pengisian', 'Activities'], districts: ['Semarak HBN di daerah', 'Semarak HBN in the districts'],
   links: ['Album dan video', 'Albums and videos'], photosBy: ['Gambar:', 'Photos:'], soon: ['Akan diumumkan', 'To be announced'],
   register: ['Daftar sekarang', 'Register now'], prereg: ['Pra-Daftar Akses HBN', 'Pre-register: Akses HBN'], see: ['Lihat atur cara', 'See the programme'], skip: ['Terus ke kandungan', 'Skip to content'],
   read: ['Baca di', 'Read at'], noNews: ['Belum ada berita.', 'No news yet.'],
@@ -161,6 +161,7 @@ function editionPage({ edition, lang, news = [] }) {
   const sec = (title, html, id = '') => (html ? `<section class="sec"${id && ` id="${id}"`}><div class="in"><h2>${title}</h2>${html}</div></section>` : '');
   return `<section class="must sec"><div class="in"><a href="${u('/arkib')}"><b>${t('all')}</b></a><h1>HBN Selangor ${y}</h1><p class="lead">${L(d.intro)}</p><dl class="fact">${facts.map((f) => `<div><dt>${L(f[0])}</dt><dd>${L(f[1])}</dd></div>`).join('')}</dl></div></section>
 ${sec(t('gallery'), (d.photos.length ? shots(d.photos, '', en ? 'photo' : 'gambar') : '') + (credits.length ? `<p class="mut note">${t('photosBy')} ${credits.map(esc).join(', ')}</p>` : '') + (d.galleryNote ? `<p class="mut note">${L(d.galleryNote)}</p>` : ''), 'galeri')}
+${sec(t('videos'), d.videos?.length ? `<div class="vid">${d.videos.map(([title, id]) => `<figure><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?rel=0" title="${esc(pick(title, lang))}" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe><figcaption><b>${L(title)}</b> <a href="https://www.youtube.com/watch?v=${encodeURIComponent(id)}">${en ? 'Watch on YouTube' : 'Tonton di YouTube'}</a></figcaption></figure>`).join('')}</div>` : '', 'video')}
 ${sec(t('news'), news.length ? `${newsList(news.slice(0, 4), lang)}${news.length > 4 ? `<p class="note"><a class="btn o" href="${u('/berita')}#b${y}">${en ? `All ${y} news` : `Semua berita ${y}`} (${news.length})</a></p>` : ''}` : '', 'berita')}
 ${sec(t('links'), d.links.length ? `<ul class="lk">${d.links.filter((l) => safeUrl(l[1])).map((l) => `<li><a class="btn o" href="${esc(l[1])}">${L(l[0])}</a></li>`).join('')}</ul>` : '')}
 ${sec(t('activities'), d.groups.length ? `<div class="grp">${d.groups.map((g) => `<div><h3>${L(g.title)}</h3><ul>${g.items.map((x) => `<li>${L(x)}</li>`).join('')}</ul></div>`).join('')}</div>` : '', 'pengisian')}
