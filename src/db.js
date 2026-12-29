@@ -140,7 +140,7 @@ CREATE TABLE IF NOT EXISTS claims (
   at        TEXT NOT NULL,
   UNIQUE (reward_id, pass_id)
 );
--- Signatures and the JBSN logo on the certificate. Kept here, not in the public upload folder.
+-- Signatures on the certificates. Kept here, not in the public upload folder.
 CREATE TABLE IF NOT EXISTS signatures (
   year INTEGER NOT NULL REFERENCES editions(year),
   who  TEXT NOT NULL CHECK (who IN ('mbs','jbsn','logo')),
