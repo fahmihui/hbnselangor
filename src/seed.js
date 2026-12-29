@@ -1,5 +1,6 @@
 // Past editions, from MBS and JBSN Selangor's own announcements.
 // Text is [BM, EN]. A plain string is the same in both languages.
+// videos: [title, YouTube id].
 // Rows an organiser has edited are never overwritten by this file.
 
 const jbsn = 'JBSN Selangor';
@@ -164,5 +165,5 @@ const EDITIONS = {
   },
 };
 
-const BLANK = { start: '', end: '', venue: '', theme: '', intro: ['', ''], facts: [], groups: [], programme: [], districts: [], photos: [], posters: [], links: [] };
+const BLANK = { start: '', end: '', venue: '', theme: '', intro: ['', ''], facts: [], groups: [], programme: [], districts: [], photos: [], posters: [], videos: [], links: [] };
 module.exports = { EDITIONS, BLANK, FIRST_ACTIVE: 2027 };
