@@ -63,7 +63,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : ''}<link rel="canonical" 
 <div class="lang" role="group" aria-label="Bahasa / Language">${['ms', 'en'].map((l) => (l === lang ? `<span aria-current="true">${l === 'ms' ? 'BM' : 'EN'}</span>` : `<a href="${other}" hreflang="${l}" lang="${l}" aria-label="${l === 'ms' ? 'Bahasa Melayu' : 'English'}">${l === 'ms' ? 'BM' : 'EN'}</a>`)).join('')}</div></div></header>
 <main id="main">${body}</main>
 <footer><div class="in"><div class="fg"><div class="row"><img src="/img/mbs.png" alt="Majlis Belia Negeri Selangor" width="58" height="58"><div><b>${t('state')}</b><br><span class="sm">${t('source')} <a href="https://beliaselangor.com">beliaselangor.com</a></span></div></div>
-<nav class="fl" aria-label="${lang === 'en' ? 'Pages' : 'Laman'}">${nav.map(([p, k]) => `<a href="${u(p)}">${t(k)}</a>`).join('')}<a href="https://beliaselangor.com">beliaselangor.com</a></nav></div><div class="wm" aria-hidden="true">HBN <span>Selangor</span></div></div></footer></body></html>`;
+<nav class="fl" aria-label="${lang === 'en' ? 'Pages' : 'Laman'}">${nav.map(([p, k]) => `<a href="${u(p)}">${t(k)}</a>`).join('')}<a href="https://beliaselangor.com">beliaselangor.com</a></nav></div><div class="wm" aria-hidden="true">HBN <span>Selangor</span></div><p class="pw">Powered By @adzhadigitalworks</p></div></footer></body></html>`;
 }
 
 function card(e, lang) {
