@@ -503,3 +503,9 @@ test('an extra entry doubles the chance', () => {
   for (let i = 0; i < 3000; i++) { if (L.drawOf(db, L.draw(db, L.get(db, 1), 'Ujian', '2027-05-15T00:00:00Z')).pass_id === 1) first++; db.exec('DELETE FROM draws'); }
   assert.ok(first > 1840 && first < 2160, String(first)); // 2,000 expected
 });
+
+test('archive pages play their videos, and only YouTube may be framed', async (t) => {
+  const s = await start(t), ids = (h) => [...h.matchAll(/youtube-nocookie\.com\/embed\/([\w-]{11})/g)].map((m) => m[1]);
+  assert.deepEqual(ids(await s.text('/2025')), ['LY2ifw_5NU4', 'jJko_0hU48I', 'grj2d4XUZLw']); assert.deepEqual(ids(await s.text('/en/2026')), ['vzfuprDgkqM']); assert.doesNotMatch(await s.text('/2024'), /id="video"/);
+  assert.match((await s.get('/2025')).headers.get('content-security-policy'), /frame-src https:\/\/www\.youtube-nocookie\.com;.*script-src 'none'/);
+});
